@@ -20,4 +20,21 @@ class AppColors {
 
   static const primarySoft = Color(0xFFE6F3EA); // latar lingkaran ikon amplop
   static const success = Color(0xFF3EA56B); // lingkaran centang hijau
+
+  static const expense = Color(0xFFE5483B);
+  static const expenseSoft = Color(0xFFFDE8E6);
+
+  static const mint = Color(0xFFE6F3EA); // latar gradasi atas
+    static const chartActive = Color(0xFF4FB06D);    // batang terpilih
+  static const chartInactive = Color(0xFFC9E8D1);  // batang biasa
+  static const chartShades = <Color>[              // segmen & titik kategori
+    Color(0xFF1E7B45),
+    Color(0xFF3BAA62),
+    Color(0xFF7FCB9A),
+    Color(0xFFB4E0C4),
+    Color(0xFFD8EEE0),
+  ];
+
+  static const input  = Color(0xFFD3F1E0);
+  static const fieldFill = Color(0xFFEFF5F1); // latar isian form & chip
 }

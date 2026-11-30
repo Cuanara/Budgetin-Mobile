@@ -3,7 +3,7 @@
 
     <application
         android:usesCleartextTraffic="true"
-        android:label="budgetin_mobile"
+        android:label="Budgetin"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

@@ -1,8 +1,11 @@
 import 'package:dio/dio.dart';
 import '../config/env.dart';
+import 'api_logger_interceptor.dart';
 
 class DioClient {
   DioClient({String? token}) {
+    _token = token;
+
     dio = Dio(
       BaseOptions(
         baseUrl: Env.baseUrl,
@@ -12,7 +15,7 @@ class DioClient {
       ),
     );
 
-    dio.interceptors.add(
+    dio.interceptors.addAll([
       InterceptorsWrapper(
         onRequest: (options, handler) {
           final t = _token;
@@ -22,9 +25,8 @@ class DioClient {
           handler.next(options);
         },
       ),
-    );
-
-    _token = token;
+      ApiLoggerInterceptor(),
+    ]);
   }
 
   late final Dio dio;
