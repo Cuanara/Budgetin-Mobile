@@ -9,5 +9,5 @@ class AppRoutes {
   static const String forgotPasswordSent = '/forgot-password/sent';
   static const String resetPassword = '/reset-password';
   static const String passwordUpdated = '/password-updated';
-  static const String home = '/home';
+  static const String dashboard = '/dashboard';
 }

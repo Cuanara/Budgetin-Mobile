@@ -52,7 +52,7 @@ class AuthController extends GetxController {
       } else {
         errorMessage.value = failure.message;
       }
-    }, (_) => Get.offAllNamed(AppRoutes.home));
+    }, (_) => Get.offAllNamed(AppRoutes.dashboard));
   }
 
   Future<void> register({

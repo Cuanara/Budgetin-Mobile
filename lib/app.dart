@@ -16,7 +16,7 @@ class App extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
       initialBinding: InitialBinding(),
-      initialRoute: AppRoutes.splash,
+      initialRoute: AppRoutes.dashboard,
       getPages: AppPages.pages,
       builder: (context, child) {
         final scaler = MediaQuery.textScalerOf(context)

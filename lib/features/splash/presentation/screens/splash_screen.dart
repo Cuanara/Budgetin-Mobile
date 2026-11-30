@@ -103,7 +103,7 @@ class _SplashScreenState extends State<SplashScreen>
         );
         final hasToken = token != null && token.isNotEmpty;
 
-        Get.offAllNamed(hasToken ? AppRoutes.home : AppRoutes.login);
+        Get.offAllNamed(hasToken ? AppRoutes.dashboard : AppRoutes.login);
       }
     });
   }

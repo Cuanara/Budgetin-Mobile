@@ -3,7 +3,8 @@ import 'package:budgetin_mobile/features/auth/presentation/screens/password_upda
 import 'package:budgetin_mobile/features/auth/presentation/screens/reset_link_sent_screen.dart';
 import 'package:budgetin_mobile/features/auth/presentation/screens/reset_password_screen.dart';
 import 'package:budgetin_mobile/features/auth/presentation/screens/verify_email_screen.dart';
-import 'package:budgetin_mobile/features/dashboard/presentation/screen/home_screen.dart';
+import 'package:budgetin_mobile/features/dashboard/presentation/bindings/dashboard_binding.dart';
+import 'package:budgetin_mobile/features/dashboard/presentation/screen/dashboard_screen.dart';
 import 'package:budgetin_mobile/features/splash/presentation/screens/splash_screen.dart';
 import 'package:get/get.dart';
 
@@ -49,9 +50,9 @@ class AppPages {
       page: () => const PasswordUpdatedScreen(),
     ),
     GetPage(
-      name: AppRoutes.home,
-      page: () => const HomeScreen(),
-      binding: AuthBinding(),
+      name: AppRoutes.dashboard,
+      page: () => const DashboardScreen(),
+      bindings: [AuthBinding(), DashboardBinding()],
     ),
   ];
 }
