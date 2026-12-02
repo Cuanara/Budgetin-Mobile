@@ -48,13 +48,13 @@ class TransactionRemoteDataSourceImpl implements TransactionRemoteDataSource {
 
   // Kalau nama field di TransactionInput berbeda, ubah di sini saja.
   Map<String, dynamic> _toBody(TransactionInput input) => {
-    'category_id': input.categoryId,
-    'wallet_id': input.walletId,
-    if (input.savingsGoalId != null) 'savings_goal_id': input.savingsGoalId,
-    'type': input.kind == TransactionKind.income ? 'income' : 'expense',
-    'amount': input.amount,
-    'transaction_date': Formatter.ymd(input.date),
-    'description': input.title,
-    if (input.note != null && input.note!.isNotEmpty) 'notes': input.note,
-  };
+        'category_id': input.categoryId,
+        'wallet_id': input.walletId,
+        if (input.savingsGoalId != null) 'savings_goal_id': input.savingsGoalId,
+        'type': input.kind == TransactionKind.income ? 'income' : 'expense',
+        'amount': input.amount,
+        'transaction_date': Formatter.ymd(input.date),
+        'description': input.title,
+        if (input.note != null && input.note!.isNotEmpty) 'notes': input.note,
+      };
 }

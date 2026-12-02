@@ -1,4 +1,4 @@
-import '../../domain/entities/transaction_input.dart';
+import '../../../transactions/domain/entities/transaction_input.dart';
 import '../models/dashboard_model.dart';
 import '../models/yearly_expense_model.dart';
 

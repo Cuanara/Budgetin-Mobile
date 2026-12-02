@@ -1,58 +1,38 @@
+import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
 
 import '../../../../core/usecase/usecase.dart';
 import '../../domain/entities/dashboard_summary.dart';
-import '../../domain/entities/recent_transaction.dart';
-import '../../domain/entities/transaction_input.dart';
 import '../../domain/entities/yearly_expense.dart';
 import '../../domain/usecases/get_dashboard_summary_usecase.dart';
-import '../../domain/usecases/get_recent_transactions_usecase.dart';
 import '../../domain/usecases/get_yearly_expense_usecase.dart';
-import '../../domain/usecases/save_transaction_usecase.dart';
 
 class DashboardController extends GetxController {
-  DashboardController(
-    this._getSummary,
-    this._getYearly,
-    this._getRecent,
-    this._saveTransaction,
-  );
+  DashboardController(this._getSummary, this._getYearly);
 
   final GetDashboardSummaryUseCase _getSummary;
   final GetYearlyExpenseUseCase _getYearly;
-  final GetRecentTransactionsUseCase _getRecent;
-  final SaveTransactionUseCase _saveTransaction;
 
-  // Ringkasan beranda (data contoh)
   final isLoading = true.obs;
   final errorMessage = RxnString();
   final summary = Rxn<DashboardSummary>();
 
-  // Pengeluaran tahunan (data contoh)
   final yearly = Rxn<YearlyExpense>();
   final isYearlyLoading = true.obs;
   final yearlyError = RxnString();
   final selectedYear = DateTime.now().year.obs;
-  final selectedMonth = RxnInt(); // null = belum ada bulan dipilih
+  final selectedMonth = RxnInt();
   final List<int> years = [for (var i = 0; i < 3; i++) DateTime.now().year - i];
-
-  // Transaksi terbaru (API asli)
-  final recentTransactions = <RecentTransaction>[].obs;
-  final isRecentLoading = true.obs;
-  final recentError = RxnString();
-
-  final isSaving = false.obs;
 
   @override
   void onInit() {
     super.onInit();
     load();
     loadYearly();
-    loadRecent();
   }
 
   Future<void> refreshAll() async {
-    await Future.wait([load(), loadYearly(), loadRecent()]);
+    await Future.wait([load(), loadYearly()]);
   }
 
   Future<void> load() async {
@@ -63,9 +43,11 @@ class DashboardController extends GetxController {
     result.fold(
       (failure) {
         errorMessage.value = failure.message;
+        debugPrint('❌ [Dashboard] load summary gagal: ${failure.message}');
       },
       (data) {
         summary.value = data;
+        debugPrint('✅ [Dashboard] load summary berhasil');
       },
     );
 
@@ -78,36 +60,19 @@ class DashboardController extends GetxController {
     yearlyError.value = null;
 
     final result = await _getYearly(year);
-    if (year != selectedYear.value) {
-      return; // tahun sudah diganti, abaikan hasil lama
-    }
+    if (year != selectedYear.value) return;
 
     result.fold(
       (failure) {
         yearlyError.value = failure.message;
+        debugPrint('❌ [Dashboard] load yearly gagal: ${failure.message}');
       },
       (data) {
         yearly.value = data;
+        debugPrint('✅ [Dashboard] load yearly $year berhasil');
       },
     );
     isYearlyLoading.value = false;
-  }
-
-  Future<void> loadRecent() async {
-    isRecentLoading.value = true;
-    recentError.value = null;
-
-    final result = await _getRecent(const NoParams());
-    result.fold(
-      (failure) {
-        recentError.value = failure.message;
-      },
-      (items) {
-        recentTransactions.assignAll(items);
-      },
-    );
-
-    isRecentLoading.value = false;
   }
 
   Future<void> selectYear(int year) async {
@@ -120,26 +85,5 @@ class DashboardController extends GetxController {
 
   void toggleMonth(int month) {
     selectedMonth.value = selectedMonth.value == month ? null : month;
-  }
-
-  /// Mengembalikan null kalau berhasil, atau pesan error kalau gagal.
-  Future<String?> saveTransaction(TransactionInput input) async {
-    if (isSaving.value) return 'Sedang menyimpan...';
-    isSaving.value = true;
-
-    final result = await _saveTransaction(input);
-    String? error;
-    result.fold(
-      (failure) {
-        error = failure.message;
-      },
-      (_) {},
-    );
-
-    isSaving.value = false;
-    if (error != null) return error;
-
-    await refreshAll(); // saldo, list transaksi, dan chart ikut ter-update
-    return null;
   }
 }
