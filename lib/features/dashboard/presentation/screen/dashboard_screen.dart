@@ -1,5 +1,8 @@
 import 'dart:math' as math;
 
+import 'package:budgetin_mobile/routes/app_routes.dart';
+import 'package:budgetin_mobile/shared/navigation/bottom_nav_router.dart';
+import 'package:budgetin_mobile/shared/widgets/app_toast.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -8,15 +11,15 @@ import '../../../../core/utils/formatter.dart';
 import '../../../../shared/widgets/app_bottom_nav.dart';
 import '../../../../shared/widgets/primary_button.dart';
 import '../../../../shared/widgets/v_gap.dart';
-import '../../../auth/presentation/controllers/auth_controller.dart';
-import '../../domain/entities/transaction_input.dart';
+import '../../../transactions/domain/entities/transaction_input.dart';
+import '../../../transactions/presentation/controllers/transaction_controller.dart';
+import '../../../transactions/presentation/widgets/recent_transactions_section.dart';
+import '../../../transactions/presentation/widgets/transaction_form_dialog.dart';
 import '../controllers/dashboard_controller.dart';
 import '../widgets/dashboard_card.dart';
 import '../widgets/dashboard_header.dart';
-import '../widgets/recent_transactions_section.dart';
 import '../widgets/spending_donut.dart';
 import '../widgets/stat_card.dart';
-import '../widgets/transaction_form_dialog.dart';
 import '../widgets/yearly_expense_card.dart';
 
 class DashboardScreen extends GetView<DashboardController> {
@@ -24,11 +27,12 @@ class DashboardScreen extends GetView<DashboardController> {
 
   static const double _maxWidth = 480;
 
+  TransactionController get _tx => Get.find<TransactionController>();
+
   Future<void> _openTransactionForm(BuildContext context) async {
     final result = await showTransactionFormDialog(
       context,
-      // TODO: WAJIB diganti dengan UUID asli dari database/API.
-      // Backend menolak id palsu (422), cara mengambilnya ada di penjelasan.
+      // TODO: WAJIB diganti dengan UUID asli dari database/API saat fetching.
       wallets: const [
         FormOption(id: 'wallet-budget', name: 'Budget Bulanan'),
         FormOption(id: 'wallet-tabungan', name: 'Tabungan'),
@@ -46,22 +50,16 @@ class DashboardScreen extends GetView<DashboardController> {
     );
     if (result == null) return; // ditutup tanpa simpan
 
-    final error = await controller.saveTransaction(result);
+    final error = await _tx.saveTransaction(result);
     if (error != null) {
-      Get.snackbar(
-        'Gagal menyimpan',
-        error,
-        snackPosition: SnackPosition.BOTTOM,
-        margin: const EdgeInsets.all(16),
-      );
+      AppToast.error(error);
     } else {
-      Get.snackbar(
-        'Berhasil',
-        'Transaksi tersimpan.',
-        snackPosition: SnackPosition.BOTTOM,
-        margin: const EdgeInsets.all(16),
-      );
+      AppToast.success('Transaksi berhasil disimpan');
     }
+  }
+
+  Future<void> _refresh() async {
+    await Future.wait([controller.refreshAll(), _tx.loadRecent()]);
   }
 
   @override
@@ -69,9 +67,7 @@ class DashboardScreen extends GetView<DashboardController> {
     return Scaffold(
       bottomNavigationBar: AppBottomNav(
         currentIndex: 0,
-        onTap: (_) {
-          // TODO: pindah tab (Wishlist, Budget, Tabungan, Riwayat) setelah halamannya ada
-        },
+        onTap: (i) => goToTab(i, current: 0),
       ),
       body: Container(
         decoration: const BoxDecoration(
@@ -101,7 +97,7 @@ class DashboardScreen extends GetView<DashboardController> {
 
             return RefreshIndicator(
               color: AppColors.primary,
-              onRefresh: controller.refreshAll,
+              onRefresh: _refresh,
               child: Align(
                 alignment: Alignment.topCenter,
                 child: ConstrainedBox(
@@ -110,15 +106,10 @@ class DashboardScreen extends GetView<DashboardController> {
                     physics: const AlwaysScrollableScrollPhysics(),
                     padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
                     children: [
-                      DashboardHeader(
-                        date: Formatter.longDate(DateTime.now()),
-                        userName: s.userName,
-                        onLogout: () => Get.find<AuthController>().logout(),
-                      ),
+                      DashboardHeader(date: Formatter.longDate(DateTime.now())),
                       const VGap(16),
                       LayoutBuilder(
                         builder: (context, constraints) {
-                          // Setengah lebar, tapi minimal 170 supaya teks tidak terpotong di HP kecil
                           final width = math.min(
                             constraints.maxWidth,
                             math.max(170.0, constraints.maxWidth * 0.5),
@@ -207,10 +198,10 @@ class DashboardScreen extends GetView<DashboardController> {
                             const VGap(16),
                             Obx(
                               () => RecentTransactionsSection(
-                                items: controller.recentTransactions.toList(),
-                                isLoading: controller.isRecentLoading.value,
-                                errorMessage: controller.recentError.value,
-                                onRetry: controller.loadRecent,
+                                items: _tx.recentTransactions.toList(),
+                                isLoading: _tx.isRecentLoading.value,
+                                errorMessage: _tx.recentError.value,
+                                onRetry: _tx.loadRecent,
                                 onSeeAll: () {
                                   // TODO: buka halaman riwayat
                                 },

@@ -25,6 +25,14 @@ class RecentTransactionModel {
     );
   }
 
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'description': description,
+        'amount': amount,
+        'type': isIncome ? 'income' : 'expense',
+        'transaction_date': transactionDate,
+      };
+
   // Laravel kadang mengirim angka sebagai string ("50000.00"), jadi dibaca aman
   static int _toInt(dynamic v) {
     if (v is num) return v.toInt();
