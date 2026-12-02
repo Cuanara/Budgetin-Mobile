@@ -73,7 +73,7 @@ class DashboardMockDataSource implements DashboardRemoteDataSource {
       ],
       spendingPercent: spendingPercent,
       spendingAmount: spending,
-      spendingCaption: 'Terpakai dari Rp. 4.000.000',
+      spendingCaption: 'Terpakai dari Rp 4.000.000',
     );
   }
 
