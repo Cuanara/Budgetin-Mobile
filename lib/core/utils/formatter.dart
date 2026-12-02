@@ -76,4 +76,18 @@ class Formatter {
   /// Format yyyy-MM-dd untuk dikirim ke API
   static String ymd(DateTime d) =>
       '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+  /// "10.24" (hari ini), "Kemarin", atau "2 hari lalu"
+  static String notificationTime(DateTime t, {DateTime? now}) {
+    final n = now ?? DateTime.now();
+    final today = DateTime(n.year, n.month, n.day);
+    final day = DateTime(t.year, t.month, t.day);
+    final diff = today.difference(day).inDays;
+
+    if (diff <= 0) {
+      return '${t.hour.toString().padLeft(2, '0')}.${t.minute.toString().padLeft(2, '0')}';
+    }
+    if (diff == 1) return 'Kemarin';
+    return '$diff hari lalu';
+  }
 }
