@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "272999676174",
+    "project_id": "budgetin-ca62c",
+    "storage_bucket": "budgetin-ca62c.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:272999676174:android:375f030cfe1510d8f43f5f",
+        "android_client_info": {
+          "package_name": "com.example.budgetin_mobile"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBymPzyPPy2LljekaswM7iEfxEcwSMDZEI"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
