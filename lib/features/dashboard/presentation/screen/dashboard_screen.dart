@@ -202,9 +202,7 @@ class DashboardScreen extends GetView<DashboardController> {
                                 isLoading: _tx.isRecentLoading.value,
                                 errorMessage: _tx.recentError.value,
                                 onRetry: _tx.loadRecent,
-                                onSeeAll: () {
-                                  // TODO: buka halaman riwayat
-                                },
+                               onSeeAll: () => Get.toNamed(AppRoutes.history),
                               ),
                             ),
                           ],
