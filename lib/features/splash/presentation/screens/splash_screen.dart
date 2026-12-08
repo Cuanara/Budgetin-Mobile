@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:budgetin_mobile/features/onboarding/data/datasources/onboarding_local_datasource.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -93,14 +94,22 @@ class _SplashScreenState extends State<SplashScreen>
     _title = _step(0.52, 0.70, Curves.easeOutCubic);
     _typing = _step(0.68, 0.96, Curves.linear);
 
-    _ctrl.addStatusListener((s) async {
+       _ctrl.addStatusListener((s) async {
       if (s == AnimationStatus.completed) {
         await Future.delayed(const Duration(milliseconds: 400));
         if (!mounted) return;
 
-        final token = Get.find<SharedPreferences>().getString(
-          AppConstants.tokenKey,
-        );
+        final prefs = Get.find<SharedPreferences>();
+
+        // 1. Belum pernah lihat onboarding -> tampilkan dulu
+        final onboardingDone = OnboardingLocalDataSource(prefs).isCompleted;
+        if (!onboardingDone) {
+          Get.offAllNamed(AppRoutes.onboarding);
+          return;
+        }
+
+        // 2. Sudah onboarding -> cek token seperti biasa
+        final token = prefs.getString(AppConstants.tokenKey);
         final hasToken = token != null && token.isNotEmpty;
 
         Get.offAllNamed(hasToken ? AppRoutes.dashboard : AppRoutes.login);

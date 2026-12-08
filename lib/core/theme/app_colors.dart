@@ -25,9 +25,10 @@ class AppColors {
   static const expenseSoft = Color(0xFFFDE8E6);
 
   static const mint = Color(0xFFE6F3EA); // latar gradasi atas
-    static const chartActive = Color(0xFF4FB06D);    // batang terpilih
-  static const chartInactive = Color(0xFFC9E8D1);  // batang biasa
-  static const chartShades = <Color>[              // segmen & titik kategori
+  static const chartActive = Color(0xFF4FB06D); // batang terpilih
+  static const chartInactive = Color(0xFFC9E8D1); // batang biasa
+  static const chartShades = <Color>[
+    // segmen & titik kategori
     Color(0xFF1E7B45),
     Color(0xFF3BAA62),
     Color(0xFF7FCB9A),
@@ -35,6 +36,16 @@ class AppColors {
     Color(0xFFD8EEE0),
   ];
 
-  static const input  = Color(0xFFD3F1E0);
+  static const input = Color(0xFFD3F1E0);
   static const fieldFill = Color(0xFFEFF5F1); // latar isian form & chip
+
+  static const unreadBg = Color(0xFFEEF5F0);
+
+  // Banner "Masa tunda berakhir" (Wishlist)
+  static const danger = Color(0xFFD9300B);
+  static const dangerDark = Color(0xFFB02208);
+
+  // Ikon notifikasi kuning (Masa Tunda)
+  static const warningSoft = Color(0xFFFFE8B0);
+  static const warning = Color(0xFFE0A100);
 }
