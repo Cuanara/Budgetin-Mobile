@@ -5,7 +5,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../routes/app_routes.dart';
 import '../../../../shared/widgets/primary_button.dart';
 import '../../../../shared/widgets/v_gap.dart';
-import '../widgets/auth_back_button.dart';
+import '../controllers/auth_controller.dart';
 import '../widgets/auth_header.dart';
 import '../widgets/auth_layout.dart';
 import '../widgets/auth_link.dart';
@@ -15,31 +15,55 @@ class ForgotPasswordScreen extends StatefulWidget {
   const ForgotPasswordScreen({super.key});
 
   @override
-  State<ForgotPasswordScreen> createState() => _ForgotPasswordScreenState();
+  State<ForgotPasswordScreen> createState() =>
+      _ForgotPasswordScreenState();
 }
 
 class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
-  final _emailC = TextEditingController();
+  final AuthController _controller = Get.find<AuthController>();
+  final TextEditingController _emailController = TextEditingController();
+
   String? _error;
 
   @override
   void dispose() {
-    _emailC.dispose();
+    _emailController.dispose();
     super.dispose();
   }
 
-  bool _isValidEmail(String v) =>
-      RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(v);
+  bool _isValidEmail(String value) {
+    return RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(value);
+  }
 
-  void _onSubmit() {
-    final email = _emailC.text.trim();
+  Future<void> _onSubmit() async {
+    final email = _emailController.text.trim();
+
     if (!_isValidEmail(email)) {
-      setState(() => _error = 'Masukkan email yang valid.');
+      setState(() {
+        _error = 'Masukkan email yang valid.';
+      });
       return;
     }
-    setState(() => _error = null);
-    // TODO: panggil endpoint lupa password (kirim tautan reset)
-    Get.toNamed(AppRoutes.forgotPasswordSent, arguments: email);
+
+    setState(() {
+      _error = null;
+    });
+
+    final error = await _controller.requestPasswordReset(email);
+
+    if (!mounted) return;
+
+    if (error != null) {
+      setState(() {
+        _error = error;
+      });
+      return;
+    }
+
+    Get.toNamed(
+      AppRoutes.resetPassword,
+      arguments: {'email': email},
+    );
   }
 
   @override
@@ -52,7 +76,10 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
         children: [
           const Text(
             'Ingat password? ',
-            style: TextStyle(fontSize: 14, color: AppColors.textSecondary),
+            style: TextStyle(
+              fontSize: 14,
+              color: AppColors.textSecondary,
+            ),
           ),
           AuthLink(
             label: 'Masuk',
@@ -68,18 +95,26 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
             centered: false,
             title: 'Lupa password?',
             subtitle:
-                'Masukkan email akunmu. Kami akan mengirim tautan untuk membuat password baru.',
+                'Masukkan email akunmu. Kami akan mengirim kode OTP untuk reset password.',
           ),
           const VGap(20),
           AuthTextField(
             label: 'Email',
-            controller: _emailC,
+            controller: _emailController,
             prefixIcon: Icons.mail_outline,
             keyboardType: TextInputType.emailAddress,
             errorText: _error,
           ),
           const VGap(20),
-          PrimaryButton(label: 'Kirim tautan reset', onPressed: _onSubmit),
+          Obx(
+            () => PrimaryButton(
+              label: 'Kirim kode OTP',
+              isLoading: _controller.isForgotPasswordLoading.value,
+              onPressed: _controller.isForgotPasswordLoading.value
+                  ? null
+                  : _onSubmit,
+            ),
+          ),
         ],
       ),
     );

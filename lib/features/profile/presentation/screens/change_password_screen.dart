@@ -1,0 +1,597 @@
+import 'package:budgetin_mobile/shared/widgets/app_bottom_nav.dart';
+import 'package:flutter/material.dart';
+import 'package:get/get.dart';
+
+import '../../../../core/theme/app_colors.dart';
+import '../../../../core/utils/formatter.dart';
+import '../../../../shared/widgets/brand_logo.dart';
+import '../../../../shared/widgets/v_gap.dart';
+import '../../../notification/presentation/widgets/notification_bell.dart';
+
+class ChangePasswordScreen extends StatefulWidget {
+  const ChangePasswordScreen({super.key});
+
+  @override
+  State<ChangePasswordScreen> createState() => _ChangePasswordScreenState();
+}
+
+class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
+  final _currentPasswordController = TextEditingController();
+  final _newPasswordController = TextEditingController();
+  final _confirmPasswordController = TextEditingController();
+
+  late final String _email;
+
+  bool _obscureCurrentPassword = true;
+  bool _obscureNewPassword = true;
+  bool _obscureConfirmPassword = true;
+
+  String? _currentPasswordError;
+  String? _newPasswordError;
+  String? _confirmPasswordError;
+
+  @override
+  void initState() {
+    super.initState();
+
+    final arguments = Get.arguments;
+    if (arguments is Map && arguments['email'] != null) {
+      _email = arguments['email'].toString();
+    } else {
+      _email = '';
+    }
+  }
+
+  @override
+  void dispose() {
+    _currentPasswordController.dispose();
+    _newPasswordController.dispose();
+    _confirmPasswordController.dispose();
+    super.dispose();
+  }
+
+  String get _newPassword => _newPasswordController.text;
+
+  bool get _hasMinimumLength => _newPassword.length >= 8;
+
+  bool get _hasUpperAndLowerCase =>
+      RegExp(r'[A-Z]').hasMatch(_newPassword) &&
+      RegExp(r'[a-z]').hasMatch(_newPassword);
+
+  bool get _hasNumberOrSymbol =>
+      RegExp(r'\d').hasMatch(_newPassword) ||
+      RegExp(r'[^A-Za-z0-9]').hasMatch(_newPassword);
+
+  bool get _passwordMeetsRules =>
+      _hasMinimumLength && _hasUpperAndLowerCase && _hasNumberOrSymbol;
+
+  void _onSave() {
+    final currentPassword = _currentPasswordController.text;
+    final newPassword = _newPasswordController.text;
+    final confirmation = _confirmPasswordController.text;
+
+    setState(() {
+      _currentPasswordError = currentPassword.isEmpty
+          ? 'Masukkan password saat ini.'
+          : null;
+
+      _newPasswordError = !_passwordMeetsRules
+          ? 'Password baru belum memenuhi semua ketentuan.'
+          : null;
+
+      _confirmPasswordError = confirmation.isEmpty
+          ? 'Masukkan konfirmasi password.'
+          : confirmation != newPassword
+          ? 'Konfirmasi password tidak sama.'
+          : null;
+    });
+
+    if (_currentPasswordError != null ||
+        _newPasswordError != null ||
+        _confirmPasswordError != null) {
+      return;
+    }
+
+    // Tombol ini belum terhubung ke API change-password.
+    Get.snackbar(
+      'Belum tersambung',
+      'Backend belum menyediakan endpoint untuk mengubah password dari halaman ini.',
+      snackPosition: SnackPosition.BOTTOM,
+      margin: const EdgeInsets.all(16),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final strengthLabel = _newPassword.isEmpty
+        ? 'Belum diisi'
+        : _passwordMeetsRules
+        ? 'Memenuhi'
+        : 'Belum memenuhi';
+
+    return Scaffold(
+      bottomNavigationBar: AppBottomNav(
+        currentIndex: -1,
+        onTap: (index) {
+          if (index == 0) Get.back();
+        },
+      ),
+      body: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [AppColors.mint, Colors.white],
+            stops: [0, 0.48],
+          ),
+        ),
+        child: SafeArea(
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 480),
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+                children: [
+                  const Row(
+                    children: [
+                      BrandLogo(),
+                      Spacer(),
+                      NotificationBell(size: 40),
+                    ],
+                  ),
+                  const VGap(20),
+                  Text(
+                    Formatter.longDate(DateTime.now()),
+                    style: const TextStyle(
+                      fontSize: 11,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  const Row(
+                    children: [
+                      Icon(
+                        Icons.person_outline,
+                        size: 22,
+                        color: AppColors.textPrimary,
+                      ),
+                      SizedBox(width: 6),
+                      Text(
+                        'Profile',
+                        style: TextStyle(
+                          fontSize: 24,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const VGap(16),
+
+                  // Kartu form ubah password.
+                  Container(
+                    padding: const EdgeInsets.all(20),
+                    decoration: _cardDecoration(),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const Text(
+                          'Perbarui Password Akun',
+                          style: TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.textPrimary,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text.rich(
+                          TextSpan(
+                            style: const TextStyle(
+                              fontSize: 12,
+                              height: 1.45,
+                              color: AppColors.textSecondary,
+                            ),
+                            children: [
+                              const TextSpan(
+                                text: 'Masukkan password saat ini untuk memverifikasi akun ',
+                              ),
+                              TextSpan(
+                                text: _email.isEmpty ? 'ini' : _email,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.textPrimary,
+                                ),
+                              ),
+                              const TextSpan(
+                                text: ' sebelum membuat password baru.',
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        const Divider(color: AppColors.inputBorder),
+                        const VGap(12),
+
+                        _PasswordField(
+                          label: 'Password Saat Ini',
+                          hint: 'Masukkan password saat ini',
+                          controller: _currentPasswordController,
+                          obscureText: _obscureCurrentPassword,
+                          errorText: _currentPasswordError,
+                          onToggleVisibility: () {
+                            setState(() {
+                              _obscureCurrentPassword =
+                                  !_obscureCurrentPassword;
+                            });
+                          },
+                        ),
+                        const VGap(14),
+
+                        _PasswordField(
+                          label: 'Password Baru',
+                          hint: 'Buat password baru',
+                          controller: _newPasswordController,
+                          obscureText: _obscureNewPassword,
+                          errorText: _newPasswordError,
+                          onChanged: (_) => setState(() {}),
+                          onToggleVisibility: () {
+                            setState(() {
+                              _obscureNewPassword = !_obscureNewPassword;
+                            });
+                          },
+                        ),
+                        const SizedBox(height: 8),
+
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            const Text(
+                              'Kekuatan password',
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                            Text(
+                              strengthLabel,
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: _passwordMeetsRules
+                                    ? AppColors.primary
+                                    : AppColors.textSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        _PasswordRule(
+                          text: 'Minimal 8 karakter',
+                          isMet: _hasMinimumLength,
+                        ),
+                        _PasswordRule(
+                          text: 'Huruf besar & huruf kecil',
+                          isMet: _hasUpperAndLowerCase,
+                        ),
+                        _PasswordRule(
+                          text: 'Mengandung angka atau simbol',
+                          isMet: _hasNumberOrSymbol,
+                        ),
+                        const VGap(14),
+
+                        _PasswordField(
+                          label: 'Konfirmasi Password Baru',
+                          hint: 'Ulangi password baru',
+                          controller: _confirmPasswordController,
+                          obscureText: _obscureConfirmPassword,
+                          errorText: _confirmPasswordError,
+                          onToggleVisibility: () {
+                            setState(() {
+                              _obscureConfirmPassword =
+                                  !_obscureConfirmPassword;
+                            });
+                          },
+                        ),
+                        const SizedBox(height: 18),
+                        const Divider(color: AppColors.inputBorder),
+                        const SizedBox(height: 14),
+
+                        Row(
+                          children: [
+                            Expanded(
+                              child: OutlinedButton(
+                                onPressed: () => Get.back(),
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: AppColors.textPrimary,
+                                  side: const BorderSide(
+                                    color: AppColors.inputBorder,
+                                  ),
+                                  shape: const StadiumBorder(),
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 13,
+                                  ),
+                                ),
+                                child: const Text('Batal'),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              flex: 2,
+                              child: ElevatedButton(
+                                onPressed: _onSave,
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: AppColors.primary,
+                                  foregroundColor: Colors.white,
+                                  elevation: 0,
+                                  shape: const StadiumBorder(),
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 13,
+                                  ),
+                                ),
+                                child: const Text(
+                                  'Simpan Password',
+                                  style: TextStyle(fontWeight: FontWeight.w700),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  const VGap(16),
+
+                  // Kartu tips keamanan sesuai desain Figma.
+                  const _SecurityTipsCard(),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  BoxDecoration _cardDecoration() {
+    return BoxDecoration(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(22),
+      boxShadow: const [
+        BoxShadow(
+          color: Color(0x16000000),
+          blurRadius: 14,
+          offset: Offset(0, 5),
+        ),
+      ],
+    );
+  }
+}
+
+class _PasswordField extends StatelessWidget {
+  const _PasswordField({
+    required this.label,
+    required this.hint,
+    required this.controller,
+    required this.obscureText,
+    required this.onToggleVisibility,
+    this.errorText,
+    this.onChanged,
+  });
+
+  final String label;
+  final String hint;
+  final TextEditingController controller;
+  final bool obscureText;
+  final VoidCallback onToggleVisibility;
+  final String? errorText;
+  final ValueChanged<String>? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          label,
+          style: const TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+            color: AppColors.textPrimary,
+          ),
+        ),
+        const SizedBox(height: 7),
+        TextField(
+          controller: controller,
+          obscureText: obscureText,
+          autocorrect: false,
+          enableSuggestions: false,
+          onChanged: onChanged,
+          decoration: InputDecoration(
+            hintText: hint,
+            errorText: errorText,
+            hintStyle: const TextStyle(
+              fontSize: 12,
+              color: AppColors.textSecondary,
+            ),
+            filled: true,
+            fillColor: AppColors.inputFill,
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 14,
+              vertical: 13,
+            ),
+            suffixIcon: IconButton(
+              onPressed: onToggleVisibility,
+              icon: Icon(
+                obscureText
+                    ? Icons.visibility_off_outlined
+                    : Icons.visibility_outlined,
+                size: 19,
+                color: AppColors.textSecondary,
+              ),
+            ),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(13),
+              borderSide: BorderSide.none,
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(13),
+              borderSide: BorderSide.none,
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(13),
+              borderSide: const BorderSide(color: AppColors.primary),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _PasswordRule extends StatelessWidget {
+  const _PasswordRule({required this.text, required this.isMet});
+
+  final String text;
+  final bool isMet;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 5),
+      child: Row(
+        children: [
+          Icon(
+            isMet ? Icons.check_circle_outline : Icons.circle_outlined,
+            size: 14,
+            color: isMet ? AppColors.primary : AppColors.textSecondary,
+          ),
+          const SizedBox(width: 7),
+          Text(
+            text,
+            style: const TextStyle(
+              fontSize: 11,
+              color: AppColors.textSecondary,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SecurityTipsCard extends StatelessWidget {
+  const _SecurityTipsCard({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: const Color(0xFFE8EFEB)),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x12000000),
+            blurRadius: 12,
+            offset: Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: const BoxDecoration(
+                  color: Color(0xFFE4F5EB),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.verified_user_outlined,
+                  color: AppColors.primary,
+                  size: 21,
+                ),
+              ),
+              const SizedBox(width: 10),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Tips Keamanan',
+                      style: TextStyle(
+                        color: AppColors.textPrimary,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    SizedBox(height: 2),
+                    Text(
+                      'Lindungi data keuangan Anda',
+                      style: TextStyle(
+                        color: AppColors.textSecondary,
+                        fontSize: 11,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          const _SecurityTipItem(
+            icon: Icons.check_circle_outline,
+            text: 'Hindari memakai tanggal lahir, nama, atau kata yang mudah ditebak.',
+          ),
+          const SizedBox(height: 12),
+          const _SecurityTipItem(
+            icon: Icons.check_circle_outline,
+            text: 'Gunakan password berbeda dari akun email atau media sosial lainnya.',
+          ),
+          const SizedBox(height: 12),
+          const _SecurityTipItem(
+            icon: Icons.devices_outlined,
+            text: 'Anda tetap masuk di perangkat ini setelah password berhasil diperbarui.',
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SecurityTipItem extends StatelessWidget {
+  const _SecurityTipItem({required this.icon, required this.text});
+
+  final IconData icon;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 2),
+          child: Icon(icon, color: AppColors.primary, size: 18),
+        ),
+        const SizedBox(width: 9),
+        Expanded(
+          child: Text(
+            text,
+            style: const TextStyle(
+              color: AppColors.textSecondary,
+              fontSize: 13,
+              height: 1.35,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
