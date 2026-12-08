@@ -64,29 +64,29 @@ class _RegisterScreenState extends State<RegisterScreen> {
   }
 
   void _onRegister() {
-  setState(() {
-    _nameErr = _nameC.text.trim().isEmpty;
-    _emailErr = _emailC.text.trim().isEmpty;
-    _passErr = _passC.text.isEmpty;
-  });
+    setState(() {
+      _nameErr = _nameC.text.trim().isEmpty;
+      _emailErr = _emailC.text.trim().isEmpty;
+      _passErr = _passC.text.isEmpty;
+    });
 
-  if (_nameErr || _emailErr || _passErr) {
-    _c.errorMessage.value = 'Lengkapi semua data terlebih dahulu.';
-    return;
+    if (_nameErr || _emailErr || _passErr) {
+      _c.errorMessage.value = 'Lengkapi semua data terlebih dahulu.';
+      return;
+    }
+
+    if (!_agree) {
+      _c.errorMessage.value = 'Setujui Syarat & Ketentuan terlebih dahulu.';
+      return;
+    }
+
+    _c.errorMessage.value = null;
+    _c.register(
+      name: _nameC.text.trim(),
+      email: _emailC.text.trim(),
+      password: _passC.text,
+    );
   }
-
-  if (!_agree) {
-    _c.errorMessage.value = 'Setujui Syarat & Ketentuan terlebih dahulu.';
-    return;
-  }
-
-  _c.errorMessage.value = null;
-  _c.register(
-    name: _nameC.text.trim(),
-    email: _emailC.text.trim(),
-    password: _passC.text,
-  );
-}
 
   Future<void> _openTerms() async {
     final accepted = await TermsDialog.show(context);
@@ -183,7 +183,19 @@ class _RegisterScreenState extends State<RegisterScreen> {
             const VGap(16),
             const OrDivider(),
             const VGap(16),
-            GoogleButton(label: 'Daftar dengan Google', onPressed: () {}),
+            GoogleButton(
+              label: 'Daftar dengan Google',
+              onPressed: (_c.isGoogleLoading.value || _c.isLoading.value)
+                  ? null
+                  : () {
+                      if (!_agree) {
+                        _c.errorMessage.value =
+                            'Setujui Syarat & Ketentuan terlebih dahulu.';
+                        return;
+                      }
+                      _c.loginWithGoogle();
+                    },
+            ),
           ],
         );
       }),

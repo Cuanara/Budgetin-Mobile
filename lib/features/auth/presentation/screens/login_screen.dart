@@ -124,7 +124,11 @@ class _LoginScreenState extends State<LoginScreen> {
             const VGap(16),
             const OrDivider(),
             const VGap(16),
-            GoogleButton(label: 'Lanjut dengan Google', onPressed: () {}),
+            GoogleButton(
+              label: 'Lanjut dengan Google',
+              isLoading: _c.isGoogleLoading.value,
+              onPressed: () => _c.loginWithGoogle(remember: _remember),
+            ),
           ],
         );
       }),

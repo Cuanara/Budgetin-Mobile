@@ -1,0 +1,110 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:get/get.dart';
+
+import '../../../../core/errors/failure.dart';
+import '../../../../routes/app_routes.dart';
+import '../../../../shared/widgets/app_toast.dart';
+import '../../domain/usecases/resend_otp_usecase.dart';
+import '../../domain/usecases/verify_otp_usecase.dart';
+
+class VerifyEmailController extends GetxController {
+  VerifyEmailController({
+    required this.verifyOtpUseCase,
+    required this.resendOtpUseCase,
+  });
+
+  final VerifyOtpUseCase verifyOtpUseCase;
+  final ResendOtpUseCase resendOtpUseCase;
+
+  static const resendCooldown = 60;
+
+  late final String email;
+
+  final isLoading = false.obs;
+  final isResending = false.obs;
+  final errorMessage = RxnString();
+  final secondsLeft = resendCooldown.obs;
+
+  Timer? _timer;
+
+  @override
+  void onInit() {
+    super.onInit();
+    email = (Get.arguments as String?) ?? '';
+    _startCooldown();
+  }
+
+  void _startCooldown() {
+    _timer?.cancel();
+    secondsLeft.value = resendCooldown;
+    _timer = Timer.periodic(const Duration(seconds: 1), (t) {
+      if (secondsLeft.value <= 1) {
+        secondsLeft.value = 0;
+        t.cancel();
+      } else {
+        secondsLeft.value--;
+      }
+    });
+  }
+
+  bool get canResend => secondsLeft.value == 0 && !isResending.value;
+
+  Future<void> verify(String otp) async {
+    errorMessage.value = null;
+    if (otp.length < 6) {
+      errorMessage.value = 'Masukkan 6 digit kode OTP.';
+      return;
+    }
+
+    isLoading.value = true;
+    final result = await verifyOtpUseCase(
+      VerifyOtpParams(email: email, otp: otp),
+    );
+    isLoading.value = false;
+
+    result.fold(
+      (failure) {
+        if (failure is ServerFailure && failure.statusCode == 429) {
+          errorMessage.value = 'Terlalu banyak percobaan. Minta kode baru.';
+        } else {
+          errorMessage.value = failure.message;
+        }
+      },
+      (_) {
+        AppToast.success('Email terverifikasi. Silakan masuk.');
+        Get.offAllNamed(AppRoutes.login);
+      },
+    );
+  }
+
+  Future<void> resend() async {
+    if (!canResend) return;
+    errorMessage.value = null;
+    isResending.value = true;
+
+    final result = await resendOtpUseCase(email);
+    isResending.value = false;
+
+    result.fold(
+      (failure) {
+        if (failure is ServerFailure && failure.statusCode == 429) {
+          errorMessage.value = 'Terlalu cepat. Tunggu sebentar lalu coba lagi.';
+        } else {
+          errorMessage.value = failure.message;
+        }
+      },
+      (_) {
+        AppToast.success('Kode OTP baru telah dikirim.');
+        _startCooldown();
+      },
+    );
+  }
+
+  @override
+  void onClose() {
+    _timer?.cancel();
+    super.onClose();
+  }
+}

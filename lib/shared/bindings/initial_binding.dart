@@ -1,6 +1,11 @@
+import 'package:budgetin_mobile/features/auth/data/datasources/google_auth_service.dart';
 import 'package:budgetin_mobile/features/auth/domain/repositories/auth_repository_impl.dart';
+import 'package:budgetin_mobile/features/savings/presentation/bindings/savings_binding.dart';
+import 'package:budgetin_mobile/features/transactions/presentation/bindings/transaction_binding.dart';
+import 'package:budgetin_mobile/shared/bindings/account_binding.dart';
 import 'package:get/get.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
 import '../../core/constants/app_constants.dart';
 import '../../core/network/dio_client.dart';
 import '../../features/auth/data/datasources/auth_local_datasource.dart';
@@ -18,7 +23,10 @@ class InitialBinding extends Bindings {
       AuthRemoteDataSourceImpl(dioClient.dio),
       permanent: true,
     );
-    Get.put<AuthLocalDataSource>(AuthLocalDataSourceImpl(prefs), permanent: true);
+    Get.put<AuthLocalDataSource>(
+      AuthLocalDataSourceImpl(prefs),
+      permanent: true,
+    );
     Get.put<AuthRepository>(
       AuthRepositoryImpl(
         remote: Get.find<AuthRemoteDataSource>(),
@@ -27,5 +35,11 @@ class InitialBinding extends Bindings {
       ),
       permanent: true,
     );
+
+    AccountBinding().dependencies();
+    TransactionBinding().dependencies();
+    SavingsBinding().dependencies();
+
+    Get.put<GoogleAuthService>(GoogleAuthService(), permanent: true);
   }
 }

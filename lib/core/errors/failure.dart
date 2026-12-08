@@ -18,3 +18,7 @@ class NetworkFailure extends Failure {
 class UnexpectedFailure extends Failure {
   const UnexpectedFailure(super.message);
 }
+
+class CancelledFailure extends Failure {
+  const CancelledFailure() : super('Dibatalkan');
+}
