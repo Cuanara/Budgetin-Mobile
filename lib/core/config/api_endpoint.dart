@@ -12,6 +12,10 @@ class ApiEndpoint {
   static const String logout = '/logout';
   static const String me = '/me';
 
-  // Fitur lain
+  // Transaction
   static const String transactions = '/transactions';
+
+  // Dashboard
+  static const dashboard = '/dashboard';
+  static const annualExpenses = '/dashboard/annual-expenses';
 }

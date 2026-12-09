@@ -1,3 +1,4 @@
+import 'package:budgetin_mobile/core/network/dio_client.dart';
 import 'package:get/get.dart';
 
 import '../../data/datasources/dashboard_remote_datasource.dart';
@@ -11,7 +12,9 @@ class DashboardBinding extends Bindings {
   @override
   void dependencies() {
     // Data contoh (ringkasan & grafik tahunan): ganti saat endpoint tersedia
-    Get.lazyPut<DashboardRemoteDataSource>(() => DashboardMockDataSource());
+    Get.lazyPut<DashboardRemoteDataSource>(
+      () => DashboardRemoteDataSourceImpl(Get.find<DioClient>().dio),
+    );
 
     Get.lazyPut<DashboardRepository>(
       () => DashboardRepositoryImpl(
@@ -20,7 +23,8 @@ class DashboardBinding extends Bindings {
     );
 
     Get.lazyPut(
-        () => GetDashboardSummaryUseCase(Get.find<DashboardRepository>()));
+      () => GetDashboardSummaryUseCase(Get.find<DashboardRepository>()),
+    );
     Get.lazyPut(() => GetYearlyExpenseUseCase(Get.find<DashboardRepository>()));
 
     Get.lazyPut(

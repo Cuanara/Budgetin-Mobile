@@ -1,3 +1,4 @@
+import 'package:budgetin_mobile/core/network/dio_client.dart';
 import 'package:get/get.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -15,8 +16,7 @@ class TransactionBinding extends Bindings {
     // Slicing: data lokal. Saat fetching, ganti ke:
     // TransactionRemoteDataSourceImpl(Get.find<DioClient>().dio)
     Get.lazyPut<TransactionRemoteDataSource>(
-      () => TransactionLocalDataSource(Get.find<SharedPreferences>()),
-      fenix: true,
+      () => TransactionRemoteDataSourceImpl(Get.find<DioClient>().dio),
     );
     Get.lazyPut<TransactionRepository>(
       () => TransactionRepositoryImpl(Get.find<TransactionRemoteDataSource>()),

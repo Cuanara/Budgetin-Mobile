@@ -12,7 +12,20 @@
           "package_name": "com.example.budgetin_mobile"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "272999676174-4bfph57hvu2cltfa4dffjqjjq1mc88vf.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.budgetin_mobile",
+            "certificate_hash": "2eb01ed790a3def0ffe2dd675ce0be90c06c29f0"
+          }
+        },
+        {
+          "client_id": "272999676174-hibjk8q0librc8gbrto1c5g1nl1ia1ls.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyBymPzyPPy2LljekaswM7iEfxEcwSMDZEI"
@@ -20,7 +33,19 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "272999676174-0btoaobf5m60cgjgt14rvlg6tej6mevl.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "272999676174-5q60hf6ghrpic3fabetu920dv88lat2t.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.example.budgetinMobile"
+              }
+            }
+          ]
         }
       }
     }

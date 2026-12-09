@@ -17,14 +17,14 @@ import '../widgets/add_target_dialog.dart';
 import '../widgets/deposit_dialog.dart';
 import '../widgets/deposit_success_dialog.dart';
 import '../widgets/savings_rows.dart';
-import '../widgets/wishlist_list_dialog.dart';
+import '../widgets/savings_wishlist_item_card.dart';
 
 class SavingsScreen extends GetView<SavingsController> {
   const SavingsScreen({super.key});
 
   static const double _maxWidth = 480;
 
-    Future<void> _openAddTarget(BuildContext context) async {
+  Future<void> _openAddTarget(BuildContext context) async {
     final r = await showAddTargetDialog(
       context,
       existingNames: controller.targets.map((t) => t.name).toList(),
@@ -36,6 +36,7 @@ class SavingsScreen extends GetView<SavingsController> {
       AppToast.error(res.error!);
       return;
     }
+
     if (!context.mounted) return;
     await _openDeposit(context, targetId: res.id);
   }
@@ -62,25 +63,20 @@ class SavingsScreen extends GetView<SavingsController> {
 
     final t = controller.byId(req.targetId);
     if (t == null || !context.mounted) return;
+
     await showDepositSuccessDialog(context, target: t, amount: req.amount);
   }
 
-  Future<void> _openLink(SavingsTarget t) async {
-    if (t.link == null) {
+  Future<void> _openLink(SavingsTarget target) async {
+    if (target.link == null) {
       AppToast.error('Wishlist ini belum punya link pembelian');
       return;
     }
-    // Tanpa package tambahan: link disalin. Ganti ke url_launcher kalau mau dibuka langsung.
-    await Clipboard.setData(ClipboardData(text: t.link!));
-    AppToast.success('Link pembelian disalin');
-  }
 
-  void _openWishlistDialog(BuildContext context) {
-    showWishlistListDialog(
-      context,
-      items: controller.wishlist,
-      onOpenLink: _openLink,
-    );
+    // Link disalin ke clipboard. Bisa diganti ke url_launcher jika ingin
+    // membuka link langsung.
+    await Clipboard.setData(ClipboardData(text: target.link!));
+    AppToast.success('Link pembelian disalin');
   }
 
   @override
@@ -131,26 +127,29 @@ class SavingsScreen extends GetView<SavingsController> {
             final wishlist = controller.wishlist;
             final shown = goals.length <= 3 ? goals : goals.take(3).toList();
 
-            // Baris Wishlist disisipkan setelah target pertama
+            // Baris Wishlist disisipkan setelah target pertama.
             final rows = <Widget>[];
+
             for (var i = 0; i < shown.length; i++) {
               rows.add(
                 SavingsGoalRow(target: shown[i], icon: savingsGoalIcon(i)),
               );
+
               if (i == 0 && wishlist.isNotEmpty) {
                 rows.add(
-                  SavingsWishlistRow(
-                    count: wishlist.length,
-                    onTap: () => _openWishlistDialog(context),
+                  _SavingsWishlistDropdown(
+                    items: wishlist.toList(),
+                    onOpenLink: _openLink,
                   ),
                 );
               }
             }
+
             if (shown.isEmpty && wishlist.isNotEmpty) {
               rows.add(
-                SavingsWishlistRow(
-                  count: wishlist.length,
-                  onTap: () => _openWishlistDialog(context),
+                _SavingsWishlistDropdown(
+                  items: wishlist.toList(),
+                  onOpenLink: _openLink,
                 ),
               );
             }
@@ -235,7 +234,8 @@ class SavingsScreen extends GetView<SavingsController> {
                           if (goals.length > 3)
                             InkWell(
                               onTap: () {
-                                // kata kunci lama tidak ikut terbawa ke halaman "Lihat semua"
+                                // Kata kunci lama tidak ikut terbawa ke
+                                // halaman "Lihat semua".
                                 controller.clearQuery();
                                 Get.toNamed(AppRoutes.savingsAll);
                               },
@@ -278,6 +278,7 @@ class SavingsScreen extends GetView<SavingsController> {
                                 ),
                               )
                             : Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
                                   for (var i = 0; i < rows.length; i++) ...[
                                     if (i > 0)
@@ -297,6 +298,119 @@ class SavingsScreen extends GetView<SavingsController> {
             );
           }),
         ),
+      ),
+    );
+  }
+}
+
+/// Dropdown wishlist yang ditampilkan langsung di dalam daftar Tabungan.
+class _SavingsWishlistDropdown extends StatefulWidget {
+  const _SavingsWishlistDropdown({
+    required this.items,
+    required this.onOpenLink,
+  });
+
+  final List<SavingsTarget> items;
+  final ValueChanged<SavingsTarget> onOpenLink;
+
+  @override
+  State<_SavingsWishlistDropdown> createState() =>
+      _SavingsWishlistDropdownState();
+}
+
+class _SavingsWishlistDropdownState extends State<_SavingsWishlistDropdown> {
+  // Tinggi baris, disamakan dengan SavingsGoalRow (sesuaikan kalau perlu).
+  static const double _rowHeight = 72;
+
+  // Tertutup saat pertama kali ditampilkan.
+  bool _isExpanded = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: double.infinity,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          InkWell(
+            onTap: () => setState(() => _isExpanded = !_isExpanded),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: _rowHeight),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 9,
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 28,
+                      height: 28,
+                      decoration: BoxDecoration(
+                        color: AppColors.primarySoft,
+                        borderRadius: BorderRadius.circular(9),
+                      ),
+                      child: const Icon(
+                        Icons.favorite_border,
+                        size: 16,
+                        color: AppColors.primary,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    const Expanded(
+                      child: Text(
+                        'Wishlist',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                    ),
+                    Icon(
+                      _isExpanded
+                          ? Icons.keyboard_arrow_up_rounded
+                          : Icons.keyboard_arrow_down_rounded,
+                      size: 20,
+                      color: AppColors.textPrimary,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          AnimatedSize(
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeInOut,
+            alignment: Alignment.topCenter,
+            child: _isExpanded
+                ? Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 2, 12, 12),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        for (var i = 0; i < widget.items.length; i++)
+                          Padding(
+                            padding: EdgeInsets.only(
+                              bottom: i == widget.items.length - 1 ? 0 : 8,
+                            ),
+                            child: SizedBox(
+                              width: double.infinity,
+                              child: SavingsWishlistItemCard(
+                                item: widget.items[i],
+                                onOpenLink: () =>
+                                    widget.onOpenLink(widget.items[i]),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  )
+                : const SizedBox.shrink(),
+          ),
+        ],
       ),
     );
   }
@@ -351,13 +465,15 @@ class _Header extends StatelessWidget {
   }
 }
 
-BoxDecoration _cardDecoration() => BoxDecoration(
-  color: Colors.white,
-  borderRadius: BorderRadius.circular(16),
-  boxShadow: const [
-    BoxShadow(color: Color(0x0F000000), blurRadius: 10, offset: Offset(0, 2)),
-  ],
-);
+BoxDecoration _cardDecoration() {
+  return BoxDecoration(
+    color: Colors.white,
+    borderRadius: BorderRadius.circular(16),
+    boxShadow: const [
+      BoxShadow(color: Color(0x0F000000), blurRadius: 10, offset: Offset(0, 2)),
+    ],
+  );
+}
 
 class _TotalCard extends StatelessWidget {
   const _TotalCard({required this.total, required this.activeCount});
