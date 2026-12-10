@@ -11,6 +11,18 @@ class GetWishlistsUseCase implements UseCase<List<Wishlist>, NoParams> {
   final WishlistRepository repository;
 
   @override
-  Future<Either<Failure, List<Wishlist>>> call(NoParams params) =>
-      repository.getWishlists();
+  Future<Either<Failure, List<Wishlist>>> call(NoParams params) {
+    return repository.getWishlists();
+  }
+}
+
+class GetWishlistByIdUseCase implements UseCase<Wishlist, String> {
+  GetWishlistByIdUseCase(this.repository);
+
+  final WishlistRepository repository;
+
+  @override
+  Future<Either<Failure, Wishlist>> call(String id) {
+    return repository.getWishlistById(id);
+  }
 }

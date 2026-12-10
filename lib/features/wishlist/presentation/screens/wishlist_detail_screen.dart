@@ -39,6 +39,11 @@ class _WishlistDetailScreenState extends State<WishlistDetailScreen> {
         : '${args ?? ''}';
 
     _last = _controller.byId(_id);
+
+    // Dipanggil sekali saat screen dibuka, bukan di dalam build().
+    if (_id.isNotEmpty) {
+      _controller.loadDetail(_id);
+    }
   }
 
   Future<void> _archive(Wishlist item) async {
@@ -63,10 +68,7 @@ class _WishlistDetailScreenState extends State<WishlistDetailScreen> {
   }
 
   Future<void> _restore(Wishlist item) async {
-    final success = await _actions.restore(
-      id: item.id,
-      name: item.name,
-    );
+    final success = await _actions.restore(id: item.id, name: item.name);
 
     if (!success || !mounted) return;
 
@@ -89,10 +91,7 @@ class _WishlistDetailScreenState extends State<WishlistDetailScreen> {
         const Row(
           children: [
             Expanded(
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: BrandLogo(),
-              ),
+              child: Align(alignment: Alignment.centerLeft, child: BrandLogo()),
             ),
             NotificationBell(size: 40),
             SizedBox(width: 8),
@@ -102,19 +101,12 @@ class _WishlistDetailScreenState extends State<WishlistDetailScreen> {
         const SizedBox(height: 14),
         Text(
           Formatter.longDate(DateTime.now()),
-          style: const TextStyle(
-            fontSize: 11,
-            color: AppColors.textSecondary,
-          ),
+          style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
         ),
         const SizedBox(height: 4),
         const Row(
           children: [
-            Icon(
-              Icons.favorite_border,
-              size: 22,
-              color: AppColors.textPrimary,
-            ),
+            Icon(Icons.favorite_border, size: 22, color: AppColors.textPrimary),
             SizedBox(width: 6),
             Text(
               'Detail Wishlist',
@@ -176,10 +168,7 @@ class _WishlistDetailScreenState extends State<WishlistDetailScreen> {
               ),
               child: const Text(
                 'Arsipkan Wishlist Ini',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                ),
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
               ),
             ),
           ),
@@ -188,10 +177,7 @@ class _WishlistDetailScreenState extends State<WishlistDetailScreen> {
     );
   }
 
-  Widget _buildLinkButton(
-    Wishlist item, {
-    required bool enabled,
-  }) {
+  Widget _buildLinkButton(Wishlist item, {required bool enabled}) {
     final hasLink = item.link?.trim().isNotEmpty == true;
     final canOpen = enabled && hasLink;
     const disabledColor = Color(0xFF898989);
@@ -216,10 +202,7 @@ class _WishlistDetailScreenState extends State<WishlistDetailScreen> {
         child: const Text(
           'Arahkan Ke Link Pembelian',
           textAlign: TextAlign.center,
-          style: TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.w700,
-          ),
+          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
         ),
       ),
     );
@@ -244,10 +227,7 @@ class _WishlistDetailScreenState extends State<WishlistDetailScreen> {
         child: Text(
           label,
           textAlign: TextAlign.center,
-          style: const TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.w700,
-          ),
+          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
         ),
       ),
     );
@@ -271,20 +251,14 @@ class _WishlistDetailScreenState extends State<WishlistDetailScreen> {
         child: Text(
           label,
           textAlign: TextAlign.center,
-          style: const TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.w700,
-          ),
+          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
         ),
       ),
     );
   }
 
   /// Tombol berubah berdasarkan jenis barang, masa tunda, dan kecukupan saldo.
-  Widget _buildActionArea(
-    Wishlist item, {
-    required int savingsBalance,
-  }) {
+  Widget _buildActionArea(Wishlist item, {required int savingsBalance}) {
     if (item.status == WishlistStatus.archived) {
       return _buildFilledButton(
         label: 'Kembali ke Wishlist',
@@ -295,18 +269,14 @@ class _WishlistDetailScreenState extends State<WishlistDetailScreen> {
     final isGoods = item.category == WishlistCategory.goods;
     final delayFinished = item.isDelayOver;
     final isEnough = savingsBalance >= item.targetAmount;
-    final alreadyAddedToSavings =
-        _controller.hasBeenAddedToSavings(item.id);
+    final alreadyAddedToSavings = _controller.hasBeenAddedToSavings(item.id);
 
     // Masa tunda belum selesai:
     // Barang menampilkan link abu-abu; Bukan Barang tidak menampilkan tombol.
     if (!delayFinished) {
       if (!isGoods) return const SizedBox.shrink();
 
-      return _buildLinkButton(
-        item,
-        enabled: false,
-      );
+      return _buildLinkButton(item, enabled: false);
     }
 
     // Masa tunda selesai, tetapi saldo belum cukup.
@@ -327,14 +297,8 @@ class _WishlistDetailScreenState extends State<WishlistDetailScreen> {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _buildLinkButton(
-            item,
-            enabled: false,
-          ),
-          if (addButton != null) ...[
-            const SizedBox(height: 8),
-            addButton,
-          ],
+          _buildLinkButton(item, enabled: false),
+          if (addButton != null) ...[const SizedBox(height: 8), addButton],
         ],
       );
     }
@@ -351,10 +315,7 @@ class _WishlistDetailScreenState extends State<WishlistDetailScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _buildLinkButton(
-          item,
-          enabled: true,
-        ),
+        _buildLinkButton(item, enabled: true),
         const SizedBox(height: 8),
         _buildOutlinedButton(
           label: 'Sudah Mewujudkan Wishlist Ini!',
@@ -382,10 +343,7 @@ class _WishlistDetailScreenState extends State<WishlistDetailScreen> {
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [
-              AppColors.mint,
-              Colors.white,
-            ],
+            colors: [AppColors.mint, Colors.white],
             stops: [0, 0.4],
           ),
         ),
@@ -396,13 +354,9 @@ class _WishlistDetailScreenState extends State<WishlistDetailScreen> {
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: _maxWidth),
               child: Obx(() {
-                final found = _controller.byId(_id);
-
-                if (found != null) {
-                  _last = found;
-                }
-
-                final item = _last;
+                final item = _controller.byId(_id) ?? _last;
+                final isDetailLoading = _controller.isDetailLoading.value;
+                final detailError = _controller.detailErrorMessage.value;
                 final savingsBalance = _controller.savingsBalance.value;
 
                 return ListView(
@@ -410,13 +364,18 @@ class _WishlistDetailScreenState extends State<WishlistDetailScreen> {
                   children: [
                     _buildHeader(),
                     const SizedBox(height: 14),
-                    if (item == null)
+                    if (item == null && isDetailLoading)
                       const Padding(
                         padding: EdgeInsets.symmetric(vertical: 48),
+                        child: Center(child: CircularProgressIndicator()),
+                      )
+                    else if (item == null)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 48),
                         child: Text(
-                          'Wishlist tidak ditemukan.',
+                          detailError ?? 'Wishlist tidak ditemukan.',
                           textAlign: TextAlign.center,
-                          style: TextStyle(
+                          style: const TextStyle(
                             fontSize: 13,
                             color: AppColors.textSecondary,
                           ),
@@ -434,10 +393,7 @@ class _WishlistDetailScreenState extends State<WishlistDetailScreen> {
                         savingsBalance: savingsBalance,
                       ),
                       const SizedBox(height: 12),
-                      _buildActionArea(
-                        item,
-                        savingsBalance: savingsBalance,
-                      ),
+                      _buildActionArea(item, savingsBalance: savingsBalance),
                     ],
                   ],
                 );
@@ -451,9 +407,7 @@ class _WishlistDetailScreenState extends State<WishlistDetailScreen> {
 }
 
 class _WishlistOverviewCard extends StatelessWidget {
-  const _WishlistOverviewCard({
-    required this.item,
-  });
+  const _WishlistOverviewCard({required this.item});
 
   final Wishlist item;
 
@@ -495,9 +449,7 @@ class _WishlistOverviewCard extends StatelessWidget {
           const SizedBox(height: 6),
           Row(
             children: [
-              Expanded(
-                child: _DetailProgressBar(value: item.progress),
-              ),
+              Expanded(child: _DetailProgressBar(value: item.progress)),
               const SizedBox(width: 8),
               Text(
                 '${item.percent}%',
@@ -525,9 +477,7 @@ class _WishlistOverviewCard extends StatelessWidget {
 }
 
 class _DelayInfoCard extends StatelessWidget {
-  const _DelayInfoCard({
-    required this.item,
-  });
+  const _DelayInfoCard({required this.item});
 
   final Wishlist item;
 
@@ -541,17 +491,14 @@ class _DelayInfoCard extends StatelessWidget {
       days: item.delayDays <= 0 ? 1 : item.delayDays,
     ).inSeconds;
 
-    final elapsedSeconds =
-        DateTime.now().difference(item.createdAt).inSeconds;
+    final elapsedSeconds = DateTime.now().difference(item.createdAt).inSeconds;
 
     final double progress;
 
     if (item.isDelayOver || item.delayDays <= 0) {
       progress = 1;
     } else {
-      progress = (elapsedSeconds / totalSeconds)
-          .clamp(0.0, 1.0)
-          .toDouble();
+      progress = (elapsedSeconds / totalSeconds).clamp(0.0, 1.0).toDouble();
     }
 
     final filledSegments = (progress * segmentCount)
@@ -578,9 +525,7 @@ class _DelayInfoCard extends StatelessWidget {
                 ),
               ),
               _StatusPill(
-                label: item.isDelayOver
-                    ? 'Berakhir'
-                    : '${item.delayDays} Hari',
+                label: item.isDelayOver ? 'Berakhir' : '${item.delayDays} Hari',
                 backgroundColor: AppColors.primary,
                 foregroundColor: Colors.white,
               ),
@@ -657,10 +602,7 @@ class _DelayInfoCard extends StatelessWidget {
 }
 
 class _BalanceCheckCard extends StatelessWidget {
-  const _BalanceCheckCard({
-    required this.item,
-    required this.savingsBalance,
-  });
+  const _BalanceCheckCard({required this.item, required this.savingsBalance});
 
   final Wishlist item;
   final int savingsBalance;
@@ -701,15 +643,9 @@ class _BalanceCheckCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 10),
-          _BalanceRow(
-            label: 'Harga barang',
-            amount: item.targetAmount,
-          ),
+          _BalanceRow(label: 'Harga barang', amount: item.targetAmount),
           const SizedBox(height: 6),
-          _BalanceRow(
-            label: 'Dana terkumpul',
-            amount: savingsBalance,
-          ),
+          _BalanceRow(label: 'Dana terkumpul', amount: savingsBalance),
           const SizedBox(height: 6),
           _BalanceRow(
             label: enough ? 'Sisa Saldo' : 'Kekurangan',
@@ -722,10 +658,7 @@ class _BalanceCheckCard extends StatelessWidget {
 }
 
 class _BalanceRow extends StatelessWidget {
-  const _BalanceRow({
-    required this.label,
-    required this.amount,
-  });
+  const _BalanceRow({required this.label, required this.amount});
 
   final String label;
   final int amount;
@@ -770,10 +703,7 @@ class _StatusPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: 8,
-        vertical: 4,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
         color: backgroundColor,
         borderRadius: BorderRadius.circular(20),
@@ -791,9 +721,7 @@ class _StatusPill extends StatelessWidget {
 }
 
 class _DetailProgressBar extends StatelessWidget {
-  const _DetailProgressBar({
-    required this.value,
-  });
+  const _DetailProgressBar({required this.value});
 
   final double value;
 
@@ -805,9 +733,7 @@ class _DetailProgressBar extends StatelessWidget {
         value: value.clamp(0.0, 1.0).toDouble(),
         minHeight: 5,
         backgroundColor: const Color(0xFFDDF0E4),
-        valueColor: const AlwaysStoppedAnimation<Color>(
-          AppColors.primary,
-        ),
+        valueColor: const AlwaysStoppedAnimation<Color>(AppColors.primary),
       ),
     );
   }
@@ -818,11 +744,7 @@ BoxDecoration _detailCardDecoration() {
     color: Colors.white,
     borderRadius: BorderRadius.circular(16),
     boxShadow: const [
-      BoxShadow(
-        color: Color(0x100A4938),
-        blurRadius: 10,
-        offset: Offset(0, 3),
-      ),
+      BoxShadow(color: Color(0x100A4938), blurRadius: 10, offset: Offset(0, 3)),
     ],
   );
 }

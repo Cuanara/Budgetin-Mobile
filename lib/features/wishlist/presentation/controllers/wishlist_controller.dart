@@ -36,6 +36,7 @@ enum WishlistSort {
 class WishlistController extends GetxController {
   WishlistController(
     this._getAll,
+    this._getById,
     this._add,
     this._confirm,
     this._archive,
@@ -45,6 +46,7 @@ class WishlistController extends GetxController {
   );
 
   final GetWishlistsUseCase _getAll;
+  final GetWishlistByIdUseCase _getById;
   final AddWishlistUseCase _add;
   final ConfirmWishlistPurchaseUseCase _confirm;
   final ArchiveWishlistUseCase _archive;
@@ -59,20 +61,25 @@ class WishlistController extends GetxController {
   final isLoading = true.obs;
   final errorMessage = RxnString();
 
+  final isDetailLoading = false.obs;
+  final detailErrorMessage = RxnString();
+
   final tab = WishlistTab.active.obs;
   final quickFilter = Rxn<WishlistQuickFilter>();
   final sort = WishlistSort.newest.obs;
   final query = ''.obs;
 
   /// Wishlist yang sudah berhasil ditambahkan ke Tabungan pada sesi ini.
-  /// Penanda ini dipakai untuk menyembunyikan tombol tambah dari detail.
+  /// Penanda ini masih berlaku selama sesi aplikasi.
   final addedToSavingsIds = <String>{}.obs;
 
-  /// true = daftar hanya menampilkan wishlist yang menunggu keputusan.
+  /// Mode hanya menampilkan Wishlist yang menunggu keputusan.
   final onlyPending = false.obs;
 
-  // TODO: ambil dari fitur Tabungan saat endpoint tersedia.
-  final savingsBalance = 50000000.obs;
+  /// Belum dipetakan ke saldo aktual dari API/fitur Tabungan.
+  /// Nilai 0 dipakai agar saldo contoh tidak menyebabkan status "cukup"
+  /// sebelum sumber saldo yang benar dihubungkan.
+  final savingsBalance = 0.obs;
 
   List<Wishlist> get _activeItems {
     return items
@@ -103,6 +110,45 @@ class WishlistController extends GetxController {
       if (wishlist.id == id) return wishlist;
     }
     return null;
+  }
+
+  /// Fetch detail dari API, lalu sinkronkan hasilnya ke cache items.
+  Future<Wishlist?> loadDetail(String id) async {
+    isDetailLoading.value = true;
+    detailErrorMessage.value = null;
+
+    try {
+      final result = await _getById(id);
+      Wishlist? detail;
+
+      result.fold(
+        (failure) {
+          detailErrorMessage.value = failure.message;
+          debugPrint(
+            '❌ [Wishlist] detail gagal: ${failure.message}',
+          );
+        },
+        (wishlist) {
+          detail = wishlist;
+          _upsertWishlist(wishlist);
+          debugPrint('✅ [Wishlist] detail berhasil: ${wishlist.id}');
+        },
+      );
+
+      return detail;
+    } finally {
+      isDetailLoading.value = false;
+    }
+  }
+
+  void _upsertWishlist(Wishlist wishlist) {
+    final index = items.indexWhere((item) => item.id == wishlist.id);
+
+    if (index == -1) {
+      items.add(wishlist);
+    } else {
+      items[index] = wishlist;
+    }
   }
 
   // ---------------------------------------------------------------------------
@@ -139,7 +185,7 @@ class WishlistController extends GetxController {
     return null;
   }
 
-  /// Kekurangan dana untuk semua target wishlist aktif setelah dikurangi saldo.
+  /// Kekurangan dana untuk semua target Wishlist aktif setelah dikurangi saldo.
   int get needMore {
     final total = _activeItems.fold<int>(
       0,

@@ -192,4 +192,15 @@ class WishlistLocalDataSource implements WishlistRemoteDataSource {
     ]);
     debugPrint('✅ [LOCAL] wishlist restore: $id');
   }
+
+  @override
+Future<WishlistModel> getById(String id) async {
+  final models = await getAll();
+
+  for (final model in models) {
+    if (model.id == id) return model;
+  }
+
+  throw StateError('Wishlist tidak ditemukan: $id');
+}
 }
