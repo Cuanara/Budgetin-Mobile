@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:get/get.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../shared/widgets/app_toast.dart';
 import '../../../savings/presentation/controllers/savings_controller.dart';
@@ -16,19 +16,16 @@ class WishlistActions {
 
   final WishlistController controller;
 
-  /// Tampilkan popup keputusan satu per satu untuk semua wishlist
+  /// Tampilkan popup keputusan satu per satu untuk wishlist
   /// yang masa tundanya berakhir dan belum diputuskan.
   Future<void> decideAllPending(BuildContext context) async {
-    // Simpan ID terlebih dahulu karena daftar dimuat ulang setelah aksi.
-    final pendingIds =
-        controller.pendingItems.map((item) => item.id).toList();
+    final pendingIds = controller.pendingItems.map((item) => item.id).toList();
 
     for (final id in pendingIds) {
       if (!context.mounted) return;
 
       final item = controller.byId(id);
 
-      // Lewati item yang sudah berubah status atau sudah diputuskan.
       if (item == null ||
           item.status != WishlistStatus.active ||
           !item.isDelayOver ||
@@ -36,36 +33,23 @@ class WishlistActions {
         continue;
       }
 
-      final keep = await showDelayEndedDialog(
-        context,
-        item: item,
-      );
+      final keep = await showDelayEndedDialog(context, item: item);
 
-      // Popup ditutup tanpa memilih: hentikan antrean.
       if (keep == null || !context.mounted) return;
 
       if (!keep) {
-        // Pengguna sudah memilih "Tidak" di dialog keputusan,
-        // jadi tidak perlu meminta konfirmasi arsip sekali lagi.
-        final archived = await archive(
-          context,
-          item,
-          confirm: false,
-        );
+        final archived = await archive(context, item, confirm: false);
 
         if (!archived) return;
         continue;
       }
 
-      // "Masih": tandai keputusan, lalu tampilkan popup saldo.
       final success = await _acceptAndCheckBalance(context, item);
       if (!success) return;
     }
   }
 
   /// Arsipkan lalu tampilkan toast "Urungkan".
-  /// [confirm] false dipakai jika pengguna sudah mengonfirmasi keputusan
-  /// untuk tidak membeli dari popup masa tunda.
   Future<bool> archive(
     BuildContext context,
     Wishlist wishlist, {
@@ -74,7 +58,10 @@ class WishlistActions {
   }) async {
     if (confirm) {
       final confirmed = await showArchiveWishlistDialog(context);
-      if (confirmed != true || !context.mounted) return false;
+
+      if (confirmed != true || !context.mounted) {
+        return false;
+      }
     }
 
     final error = await controller.archive(wishlist.id);
@@ -91,6 +78,7 @@ class WishlistActions {
       message: message ?? '${wishlist.name} diarsipkan',
       onUndo: () async {
         final restoreError = await controller.restore(wishlist.id);
+
         if (restoreError != null) {
           AppToast.error(restoreError);
         }
@@ -100,11 +88,8 @@ class WishlistActions {
     return true;
   }
 
-  /// "Kembali ke wishlist".
-  Future<bool> restore({
-    required String id,
-    required String name,
-  }) async {
+  /// Kembalikan wishlist ke daftar aktif.
+  Future<bool> restore({required String id, required String name}) async {
     final error = await controller.restore(id);
 
     if (error != null) {
@@ -142,7 +127,7 @@ class WishlistActions {
     return true;
   }
 
-  /// Salin link pembelian ke clipboard.
+  /// Buka link pembelian di browser eksternal.
   Future<void> openLink(Wishlist wishlist) async {
     final link = wishlist.link?.trim();
 
@@ -151,8 +136,29 @@ class WishlistActions {
       return;
     }
 
-    await Clipboard.setData(ClipboardData(text: link));
-    AppToast.success('Link pembelian disalin');
+    final normalizedLink =
+        RegExp(r'^https?://', caseSensitive: false).hasMatch(link)
+        ? link
+        : 'https://$link';
+
+    final uri = Uri.tryParse(normalizedLink);
+
+    if (uri == null ||
+        uri.host.isEmpty ||
+        (uri.scheme != 'https' && uri.scheme != 'http')) {
+      AppToast.error('Link pembelian tidak valid');
+      return;
+    }
+
+    try {
+      final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+
+      if (!opened) {
+        AppToast.error('Link pembelian tidak dapat dibuka');
+      }
+    } catch (_) {
+      AppToast.error('Link pembelian tidak dapat dibuka');
+    }
   }
 
   /// "Masih": tandai keputusan, lalu cek saldo.
@@ -178,24 +184,13 @@ class WishlistActions {
   }
 
   /// Popup "Masa tunda berakhir" untuk satu wishlist.
-  Future<void> decide(
-    BuildContext context,
-    Wishlist wishlist,
-  ) async {
-    final keep = await showDelayEndedDialog(
-      context,
-      item: wishlist,
-    );
+  Future<void> decide(BuildContext context, Wishlist wishlist) async {
+    final keep = await showDelayEndedDialog(context, item: wishlist);
 
-    // Ditutup tanpa memilih: keputusan ditunda.
     if (keep == null || !context.mounted) return;
 
     if (!keep) {
-      await archive(
-        context,
-        wishlist,
-        confirm: false,
-      );
+      await archive(context, wishlist, confirm: false);
       return;
     }
 
@@ -204,10 +199,7 @@ class WishlistActions {
 
   /// Saldo cukup -> popup "Saldo kamu cukup".
   /// Saldo kurang -> popup "Saldo belum cukup".
-  Future<void> checkBalance(
-    BuildContext context,
-    Wishlist wishlist,
-  ) async {
+  Future<void> checkBalance(BuildContext context, Wishlist wishlist) async {
     final balance = controller.savingsBalance.value;
 
     if (controller.canAfford(wishlist)) {
@@ -234,10 +226,7 @@ class WishlistActions {
 
     if (remind == null) return;
 
-    final error = await controller.setReminder(
-      wishlist.id,
-      remind,
-    );
+    final error = await controller.setReminder(wishlist.id, remind);
 
     if (error != null) {
       AppToast.error(error);
@@ -248,8 +237,15 @@ class WishlistActions {
     }
   }
 
-  /// Pindahkan wishlist ke Tabungan, lalu hapus dari Wishlist aktif.
+  /// Tambahkan wishlist ke fitur Tabungan.
+  ///
+  /// Wishlist tetap ada di Wishlist. Setelah sukses, tombol tambah
+  /// disembunyikan untuk sesi aplikasi yang sedang berjalan.
   Future<bool> moveToSavings(Wishlist wishlist) async {
+    if (controller.hasBeenAddedToSavings(wishlist.id)) {
+      return true;
+    }
+
     final error = await Get.find<SavingsController>().addWishlist(
       id: wishlist.id,
       name: wishlist.name,
@@ -263,16 +259,10 @@ class WishlistActions {
       return false;
     }
 
-    final removeError = await controller.remove(wishlist.id);
+    controller.markAddedToSavings(wishlist.id);
 
-    if (removeError != null) {
-      AppToast.error(removeError);
-      return false;
-    }
+    AppToast.success('"${wishlist.name}" ditambahkan ke Tabungan');
 
-    AppToast.success(
-      '"${wishlist.name}" dipindahkan ke Wishlist Tabungan',
-    );
     return true;
   }
 }

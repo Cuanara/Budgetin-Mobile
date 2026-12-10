@@ -35,6 +35,9 @@ class _WishlistFormDialogState extends State<WishlistFormDialog> {
   WishlistCategory? _category = WishlistCategory.values.first;
   bool _isCategoryExpanded = false;
 
+  final _categoryLink = LayerLink();
+  final _categoryOverlay = OverlayPortalController();
+
   _DelayChoice _choice = _DelayChoice.d14;
   int _custom = _minDelayDays;
 
@@ -49,6 +52,16 @@ class _WishlistFormDialogState extends State<WishlistFormDialog> {
 
   bool get _customInvalid =>
       _choice == _DelayChoice.custom && _custom < _minDelayDays;
+
+  void _openCategory() {
+    _categoryOverlay.show();
+    setState(() => _isCategoryExpanded = true);
+  }
+
+  void _closeCategory() {
+    if (_categoryOverlay.isShowing) _categoryOverlay.hide();
+    setState(() => _isCategoryExpanded = false);
+  }
 
   @override
   void dispose() {
@@ -246,7 +259,7 @@ class _WishlistFormDialogState extends State<WishlistFormDialog> {
     );
   }
 
-  /// Field kategori custom: pilihan terbuka inline, bukan popup.
+  /// Dropdown kategori: daftar melayang di atas isi dialog (overlay).
   Widget _buildCategoryField() {
     return FormField<WishlistCategory>(
       initialValue: _category,
@@ -258,109 +271,144 @@ class _WishlistFormDialogState extends State<WishlistFormDialog> {
         final selectedCategory = field.value;
         final categories = WishlistCategory.values;
 
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Material(
-              color: Colors.transparent,
-              child: InkWell(
-                onTap: () {
-                  setState(() {
-                    _isCategoryExpanded = !_isCategoryExpanded;
-                  });
-                },
-                borderRadius: BorderRadius.circular(11),
-                child: Container(
-                  height: 38,
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF2F8F3),
-                    border: Border.all(
-                      color: field.hasError
-                          ? AppColors.expense
-                          : const Color(0xFFDDEAE0),
+        return LayoutBuilder(
+          builder: (context, constraints) {
+            final width = constraints.maxWidth;
+
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                CompositedTransformTarget(
+                  link: _categoryLink,
+                  child: OverlayPortal(
+                    controller: _categoryOverlay,
+                    overlayChildBuilder: (_) => Stack(
+                      children: [
+                        // Ketuk di luar daftar = tutup
+                        Positioned.fill(
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.translucent,
+                            onTap: _closeCategory,
+                          ),
+                        ),
+                        CompositedTransformFollower(
+                          link: _categoryLink,
+                          showWhenUnlinked: false,
+                          targetAnchor: Alignment.bottomLeft,
+                          followerAnchor: Alignment.topLeft,
+                          offset: const Offset(0, 5),
+                          child: Align(
+                            alignment: Alignment.topLeft,
+                            child: SizedBox(
+                              width: width,
+                              child: Material(
+                                color: Colors.white,
+                                elevation: 4,
+                                shadowColor: Colors.black26,
+                                borderRadius: BorderRadius.circular(11),
+                                child: Container(
+                                  padding: const EdgeInsets.all(5),
+                                  decoration: BoxDecoration(
+                                    border: Border.all(
+                                      color: const Color(0xFFE7EAE7),
+                                    ),
+                                    borderRadius: BorderRadius.circular(11),
+                                  ),
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      for (var i = 0;
+                                          i < categories.length;
+                                          i++)
+                                        Padding(
+                                          padding: EdgeInsets.only(
+                                            bottom: i == categories.length - 1
+                                                ? 0
+                                                : 2,
+                                          ),
+                                          child: _CategoryOption(
+                                            label: categories[i].label,
+                                            selected: selectedCategory ==
+                                                categories[i],
+                                            onTap: () {
+                                              final c = categories[i];
+                                              field.didChange(c);
+                                              setState(() => _category = c);
+                                              _closeCategory();
+                                            },
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                    borderRadius: BorderRadius.circular(11),
-                  ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          selectedCategory?.label ?? 'Pilih kategori',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: selectedCategory == null
-                                ? AppColors.textSecondary
-                                : AppColors.textPrimary,
+                    child: Material(
+                      color: Colors.transparent,
+                      child: InkWell(
+                        onTap: () => _isCategoryExpanded
+                            ? _closeCategory()
+                            : _openCategory(),
+                        borderRadius: BorderRadius.circular(11),
+                        child: Container(
+                          height: 38,
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF2F8F3),
+                            border: Border.all(
+                              color: field.hasError
+                                  ? AppColors.expense
+                                  : const Color(0xFFDDEAE0),
+                            ),
+                            borderRadius: BorderRadius.circular(11),
+                          ),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  selectedCategory?.label ?? 'Pilih kategori',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: selectedCategory == null
+                                        ? AppColors.textSecondary
+                                        : AppColors.textPrimary,
+                                  ),
+                                ),
+                              ),
+                              Icon(
+                                _isCategoryExpanded
+                                    ? Icons.keyboard_arrow_up
+                                    : Icons.keyboard_arrow_down,
+                                size: 19,
+                                color: AppColors.textSecondary,
+                              ),
+                            ],
                           ),
                         ),
                       ),
-                      Icon(
-                        _isCategoryExpanded
-                            ? Icons.keyboard_arrow_up
-                            : Icons.keyboard_arrow_down,
-                        size: 19,
-                        color: AppColors.textSecondary,
+                    ),
+                  ),
+                ),
+                if (field.hasError) ...[
+                  const SizedBox(height: 5),
+                  Padding(
+                    padding: const EdgeInsets.only(left: 12),
+                    child: Text(
+                      field.errorText ?? 'Wajib dipilih',
+                      style: const TextStyle(
+                        fontSize: 9,
+                        color: AppColors.expense,
                       ),
-                    ],
+                    ),
                   ),
-                ),
-              ),
-            ),
-
-            if (_isCategoryExpanded) ...[
-              const SizedBox(height: 5),
-              Container(
-                padding: const EdgeInsets.all(5),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  border: Border.all(
-                    color: const Color(0xFFE7EAE7),
-                  ),
-                  borderRadius: BorderRadius.circular(11),
-                ),
-                child: Column(
-                  children: [
-                    for (var index = 0;
-                        index < categories.length;
-                        index++)
-                      Padding(
-                        padding: EdgeInsets.only(
-                          bottom: index == categories.length - 1 ? 0 : 2,
-                        ),
-                        child: _CategoryOption(
-                          label: categories[index].label,
-                          selected: selectedCategory == categories[index],
-                          onTap: () {
-                            final category = categories[index];
-
-                            field.didChange(category);
-                            setState(() {
-                              _category = category;
-                              _isCategoryExpanded = false;
-                            });
-                          },
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ],
-
-            if (field.hasError) ...[
-              const SizedBox(height: 5),
-              Padding(
-                padding: const EdgeInsets.only(left: 12),
-                child: Text(
-                  field.errorText ?? 'Wajib dipilih',
-                  style: const TextStyle(
-                    fontSize: 9,
-                    color: AppColors.expense,
-                  ),
-                ),
-              ),
-            ],
-          ],
+                ],
+              ],
+            );
+          },
         );
       },
     );
