@@ -158,24 +158,9 @@ class _DepositDialogState extends State<_DepositDialog> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const _Label('Target tujuan'),
-        DropdownButtonFormField<String>(
+        _TargetSelect(
+          targets: widget.targets,
           value: _targetId,
-          isExpanded: true,
-          borderRadius: BorderRadius.circular(10),
-          dropdownColor: Colors.white,
-          icon: const Icon(Icons.keyboard_arrow_down, size: 18),
-          style: const TextStyle(fontSize: 12, color: AppColors.textPrimary),
-          decoration: _decoration(),
-          items: [
-            for (final t in widget.targets)
-              DropdownMenuItem(
-                value: t.id,
-                child: Text(
-                  t.isWishlist ? '${t.name} (Wishlist)' : t.name,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-          ],
           onChanged: (v) => setState(() {
             _targetId = v;
             _error = null;
@@ -511,6 +496,228 @@ class _DepositDialogState extends State<_DepositDialog> {
         color: AppColors.textPrimary,
       ),
       decoration: _decoration(hint: '0', prefixText: 'Rp '),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Dropdown target tujuan (menu overlay, item terpilih berlatar hijau)
+// ---------------------------------------------------------------------------
+
+class _TargetSelect extends StatefulWidget {
+  const _TargetSelect({
+    required this.targets,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final List<SavingsTarget> targets;
+  final String? value;
+  final ValueChanged<String?> onChanged;
+
+  @override
+  State<_TargetSelect> createState() => _TargetSelectState();
+}
+
+class _TargetSelectState extends State<_TargetSelect> {
+  final _portal = OverlayPortalController();
+  final _link = LayerLink();
+  bool _open = false;
+
+  String _labelOf(SavingsTarget t) =>
+      t.isWishlist ? '${t.name} (Wishlist)' : t.name;
+
+  void _toggle() {
+    if (_portal.isShowing) {
+      _portal.hide();
+    } else {
+      _portal.show();
+    }
+    setState(() => _open = _portal.isShowing);
+  }
+
+  void _close() {
+    if (_portal.isShowing) _portal.hide();
+    if (mounted) setState(() => _open = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    SavingsTarget? selected;
+    for (final t in widget.targets) {
+      if (t.id == widget.value) {
+        selected = t;
+        break;
+      }
+    }
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth;
+
+        return CompositedTransformTarget(
+          link: _link,
+          child: OverlayPortal(
+            controller: _portal,
+            overlayChildBuilder: (_) => _buildMenu(width),
+            child: Material(
+              color: AppColors.fieldFill,
+              borderRadius: BorderRadius.circular(10),
+              child: InkWell(
+                onTap: _toggle,
+                borderRadius: BorderRadius.circular(10),
+                child: Container(
+                  height: 44,
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: _open ? AppColors.primary : Colors.transparent,
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          selected == null ? 'Pilih target' : _labelOf(selected),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: selected == null
+                                ? AppColors.textSecondary
+                                : AppColors.textPrimary,
+                          ),
+                        ),
+                      ),
+                      Icon(
+                        _open
+                            ? Icons.keyboard_arrow_up
+                            : Icons.keyboard_arrow_down,
+                        size: 18,
+                        color: AppColors.textSecondary,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildMenu(double width) {
+    return Stack(
+      children: [
+        // Tap di luar menu = tutup.
+        Positioned.fill(
+          child: GestureDetector(
+            behavior: HitTestBehavior.translucent,
+            onTap: _close,
+          ),
+        ),
+        CompositedTransformFollower(
+          link: _link,
+          targetAnchor: Alignment.bottomLeft,
+          followerAnchor: Alignment.topLeft,
+          offset: const Offset(0, 6),
+          child: Align(
+            alignment: Alignment.topLeft,
+            child: SizedBox(
+              width: width,
+              child: Material(
+                color: Colors.white,
+                elevation: 8,
+                shadowColor: const Color(0x33000000),
+                borderRadius: BorderRadius.circular(12),
+                child: Container(
+                  padding: const EdgeInsets.all(6),
+                  constraints: const BoxConstraints(maxHeight: 240),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: const Color(0xFFE7EAE7)),
+                  ),
+                  child: widget.targets.isEmpty
+                      ? const Padding(
+                          padding: EdgeInsets.all(8),
+                          child: Text(
+                            'Tidak ada pilihan',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                        )
+                      : SingleChildScrollView(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              for (final t in widget.targets)
+                                _TargetOption(
+                                  label: _labelOf(t),
+                                  selected: t.id == widget.value,
+                                  onTap: () {
+                                    // Tutup dulu sebelum parent rebuild.
+                                    _close();
+                                    widget.onChanged(t.id);
+                                  },
+                                ),
+                            ],
+                          ),
+                        ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _TargetOption extends StatelessWidget {
+  const _TargetOption({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 1),
+      child: Material(
+        color: selected ? const Color(0xFFE7F4E8) : Colors.transparent,
+        borderRadius: BorderRadius.circular(9),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(9),
+          child: Container(
+            width: double.infinity,
+            alignment: Alignment.centerLeft,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.left,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                color: selected
+                    ? const Color(0xFF164D39)
+                    : AppColors.textPrimary,
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

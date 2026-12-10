@@ -138,6 +138,7 @@ class SavingsScreen extends GetView<SavingsController> {
               if (i == 0 && wishlist.isNotEmpty) {
                 rows.add(
                   _SavingsWishlistDropdown(
+                    key: const ValueKey('wishlist-dropdown'),
                     items: wishlist.toList(),
                     onOpenLink: _openLink,
                   ),
@@ -148,6 +149,7 @@ class SavingsScreen extends GetView<SavingsController> {
             if (shown.isEmpty && wishlist.isNotEmpty) {
               rows.add(
                 _SavingsWishlistDropdown(
+                  key: const ValueKey('wishlist-dropdown'),
                   items: wishlist.toList(),
                   onOpenLink: _openLink,
                 ),
@@ -304,8 +306,10 @@ class SavingsScreen extends GetView<SavingsController> {
 }
 
 /// Dropdown wishlist yang ditampilkan langsung di dalam daftar Tabungan.
+/// Ukuran baris disamakan dengan halaman "Target Tabungan" (lihat semua).
 class _SavingsWishlistDropdown extends StatefulWidget {
   const _SavingsWishlistDropdown({
+    super.key,
     required this.items,
     required this.onOpenLink,
   });
@@ -319,7 +323,7 @@ class _SavingsWishlistDropdown extends StatefulWidget {
 }
 
 class _SavingsWishlistDropdownState extends State<_SavingsWishlistDropdown> {
-  // Tinggi baris, disamakan dengan SavingsGoalRow (sesuaikan kalau perlu).
+  // Tinggi baris, disamakan dengan baris target (sesuaikan kalau perlu).
   static const double _rowHeight = 72;
 
   // Tertutup saat pertama kali ditampilkan.
@@ -338,36 +342,41 @@ class _SavingsWishlistDropdownState extends State<_SavingsWishlistDropdown> {
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: _rowHeight),
               child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 9,
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: 14),
                 child: Row(
                   children: [
                     Container(
-                      width: 28,
-                      height: 28,
+                      width: 34,
+                      height: 34,
                       decoration: BoxDecoration(
                         color: AppColors.primarySoft,
-                        borderRadius: BorderRadius.circular(9),
+                        borderRadius: BorderRadius.circular(10),
                       ),
                       child: const Icon(
                         Icons.favorite_border,
-                        size: 16,
+                        size: 18,
                         color: AppColors.primary,
                       ),
                     ),
-                    const SizedBox(width: 10),
+                    const SizedBox(width: 12),
                     const Expanded(
                       child: Text(
                         'Wishlist',
                         style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w800,
                           color: AppColors.textPrimary,
                         ),
                       ),
                     ),
+                    Text(
+                      '${widget.items.length}',
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
                     Icon(
                       _isExpanded
                           ? Icons.keyboard_arrow_up_rounded
@@ -386,7 +395,7 @@ class _SavingsWishlistDropdownState extends State<_SavingsWishlistDropdown> {
             alignment: Alignment.topCenter,
             child: _isExpanded
                 ? Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 2, 12, 12),
+                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.stretch,

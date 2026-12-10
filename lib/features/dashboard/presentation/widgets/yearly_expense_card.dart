@@ -57,36 +57,69 @@ class _YearlyExpenseCardState extends State<YearlyExpenseCard> {
     return null;
   }
 
+  /// Daftar tahun untuk dropdown (dari controller), urut dari terbaru,
+  /// dan selalu memuat tahun yang sedang dipilih.
+  List<int> get _yearOptions {
+    final set = <int>{...widget.years, widget.selectedYear};
+    return set.toList()..sort((a, b) => b.compareTo(a));
+  }
+
   @override
   Widget build(BuildContext context) {
     final d = widget.data;
 
     if (d == null) {
+      // Pilihan tahun tetap tampil saat loading / error, supaya user bisa
+      // pindah ke tahun lain (mis. kembali dari tahun yang belum ada datanya).
       return DashboardCard(
-        child: SizedBox(
-          height: 260,
-          child: Center(
-            child: widget.isLoading
-                ? const CircularProgressIndicator(color: AppColors.primary)
-                : Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        widget.errorMessage ?? 'Gagal memuat data.',
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(color: AppColors.textSecondary),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text(
+              'Pengeluaran Tahunan',
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w500,
+                color: AppColors.textPrimary,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerRight,
+              child: _YearPicker(
+                years: _yearOptions,
+                selected: widget.selectedYear,
+                onChanged: widget.onYearChanged,
+              ),
+            ),
+            SizedBox(
+              height: 220,
+              child: Center(
+                child: widget.isLoading
+                    ? const CircularProgressIndicator(color: AppColors.primary)
+                    : Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            widget.errorMessage ?? 'Gagal memuat data.',
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          TextButton(
+                            onPressed: widget.onRetry,
+                            style: TextButton.styleFrom(
+                              foregroundColor: AppColors.primary,
+                            ),
+                            child: const Text('Coba lagi'),
+                          ),
+                        ],
                       ),
-                      const SizedBox(height: 8),
-                      TextButton(
-                        onPressed: widget.onRetry,
-                        style: TextButton.styleFrom(
-                          foregroundColor: AppColors.primary,
-                        ),
-                        child: const Text('Coba lagi'),
-                      ),
-                    ],
-                  ),
-          ),
+              ),
+            ),
+          ],
         ),
       );
     }
@@ -132,7 +165,7 @@ class _YearlyExpenseCardState extends State<YearlyExpenseCard> {
           Align(
             alignment: Alignment.centerRight,
             child: _YearPicker(
-              years: widget.years,
+              years: _yearOptions,
               selected: widget.selectedYear,
               onChanged: widget.onYearChanged,
             ),
@@ -224,7 +257,9 @@ class _YearlyExpenseCardState extends State<YearlyExpenseCard> {
   }
 }
 
-class _YearPicker extends StatelessWidget {
+/// Dropdown tahun: menu overlay (melayang), teks rata kiri,
+/// tahun terpilih berlatar hijau.
+class _YearPicker extends StatefulWidget {
   const _YearPicker({
     required this.years,
     required this.selected,
@@ -236,44 +271,171 @@ class _YearPicker extends StatelessWidget {
   final ValueChanged<int> onChanged;
 
   @override
+  State<_YearPicker> createState() => _YearPickerState();
+}
+
+class _YearPickerState extends State<_YearPicker> {
+  final _portal = OverlayPortalController();
+  final _link = LayerLink();
+  bool _open = false;
+
+  void _toggle() {
+    if (_portal.isShowing) {
+      _portal.hide();
+    } else {
+      _portal.show();
+    }
+    setState(() => _open = _portal.isShowing);
+  }
+
+  void _close() {
+    if (_portal.isShowing) _portal.hide();
+    if (mounted) setState(() => _open = false);
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return PopupMenuButton<int>(
-      initialValue: selected,
-      onSelected: onChanged,
-      itemBuilder: (_) => [
-        for (final y in years) PopupMenuItem(value: y, child: Text('$y')),
-      ],
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        decoration: BoxDecoration(
+    return CompositedTransformTarget(
+      link: _link,
+      child: OverlayPortal(
+        controller: _portal,
+        overlayChildBuilder: (_) => _buildMenu(),
+        child: Material(
           color: Colors.white,
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: AppColors.inputBorder),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(
-              Icons.calendar_today_outlined,
-              size: 14,
-              color: AppColors.textPrimary,
-            ),
-            const SizedBox(width: 8),
-            Text(
-              '$selected',
-              style: const TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w800,
-                color: AppColors.textPrimary,
+          child: InkWell(
+            onTap: _toggle,
+            borderRadius: BorderRadius.circular(20),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(
+                  color: _open ? AppColors.primary : AppColors.inputBorder,
+                ),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(
+                    Icons.calendar_today_outlined,
+                    size: 14,
+                    color: AppColors.textPrimary,
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    '${widget.selected}',
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Icon(
+                    _open
+                        ? Icons.keyboard_arrow_up
+                        : Icons.keyboard_arrow_down,
+                    size: 18,
+                    color: AppColors.textPrimary,
+                  ),
+                ],
               ),
             ),
-            const SizedBox(width: 4),
-            const Icon(
-              Icons.keyboard_arrow_down,
-              size: 18,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMenu() {
+    return Stack(
+      children: [
+        // Tap di luar menu = tutup.
+        Positioned.fill(
+          child: GestureDetector(
+            behavior: HitTestBehavior.translucent,
+            onTap: _close,
+          ),
+        ),
+        CompositedTransformFollower(
+          link: _link,
+          targetAnchor: Alignment.bottomRight,
+          followerAnchor: Alignment.topRight,
+          offset: const Offset(0, 6),
+          showWhenUnlinked: false,
+          child: Align(
+            alignment: Alignment.topRight,
+            child: Material(
+              color: Colors.white,
+              elevation: 8,
+              shadowColor: const Color(0x33000000),
+              borderRadius: BorderRadius.circular(14),
+              child: Container(
+                width: 120,
+                constraints: const BoxConstraints(maxHeight: 220),
+                padding: const EdgeInsets.all(6),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: AppColors.inputBorder),
+                ),
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (final year in widget.years)
+                        _YearOption(
+                          label: '$year',
+                          selected: year == widget.selected,
+                          onTap: () {
+                            // Tutup dulu sebelum parent rebuild.
+                            _close();
+                            widget.onChanged(year);
+                          },
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _YearOption extends StatelessWidget {
+  const _YearOption({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: selected ? AppColors.unreadBg : Colors.transparent,
+      borderRadius: BorderRadius.circular(10),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(10),
+        child: Container(
+          width: double.infinity,
+          alignment: Alignment.centerLeft,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
               color: AppColors.textPrimary,
             ),
-          ],
+          ),
         ),
       ),
     );

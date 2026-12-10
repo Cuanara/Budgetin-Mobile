@@ -10,6 +10,11 @@ import '../../domain/usecases/get_yearly_expense_usecase.dart';
 class DashboardController extends GetxController {
   DashboardController(this._getSummary, this._getYearly);
 
+  /// Berapa tahun ke depan dan ke belakang (dari tahun sekarang)
+  /// yang muncul di pilihan tahun.
+  static const int _yearsAhead = 2;
+  static const int _yearsBehind = 2;
+
   final GetDashboardSummaryUseCase _getSummary;
   final GetYearlyExpenseUseCase _getYearly;
 
@@ -22,7 +27,16 @@ class DashboardController extends GetxController {
   final yearlyError = RxnString();
   final selectedYear = DateTime.now().year.obs;
   final selectedMonth = RxnInt();
-  final List<int> years = [for (var i = 0; i < 3; i++) DateTime.now().year - i];
+
+  /// Urut dari terbaru: tahun depan dulu, lalu tahun sekarang, lalu mundur.
+  final List<int> years = [
+    for (
+      var y = DateTime.now().year + _yearsAhead;
+      y >= DateTime.now().year - _yearsBehind;
+      y--
+    )
+      y,
+  ];
 
   @override
   void onInit() {
