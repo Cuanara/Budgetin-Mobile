@@ -1,3 +1,4 @@
+import 'package:budgetin_mobile/features/wishlist/presentation/widgets/wishlist_paginated_list.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -16,7 +17,6 @@ import '../widgets/delay_ended_banner.dart';
 import '../widgets/undo_toast.dart';
 import '../widgets/wishlist_actions.dart';
 import '../widgets/wishlist_archive_widgets.dart';
-import '../widgets/wishlist_card.dart';
 import '../widgets/wishlist_form_dialog.dart';
 import '../widgets/wishlist_savings_card.dart';
 import '../widgets/wishlist_sort_filter.dart';
@@ -66,45 +66,35 @@ class WishlistScreen extends GetView<WishlistController> {
   }
 
   /// Membuka detail dan memproses hasil arsip/pemulihan setelah detail ditutup.
-  Future<void> _openDetail(
-  BuildContext context,
-  Wishlist wishlist,
-) async {
-  final dynamic result = await Get.toNamed<dynamic>(
-    AppRoutes.wishlistDetail,
-    arguments: wishlist.id,
-  );
-
-  if (!context.mounted) return;
-
-  if (result == 'archived') {
-    controller.setTab(WishlistTab.archived);
-  } else if (result == 'restored') {
-    controller.setTab(WishlistTab.active);
-
-    showUndoToast(
-      context,
-      message: '${wishlist.name} dikembalikan ke Wishlist',
-      onUndo: () => _undoRestore(context, wishlist.id),
+  Future<void> _openDetail(BuildContext context, Wishlist wishlist) async {
+    final dynamic result = await Get.toNamed<dynamic>(
+      AppRoutes.wishlistDetail,
+      arguments: wishlist.id,
     );
+
+    if (!context.mounted) return;
+
+    if (result == 'archived') {
+      controller.setTab(WishlistTab.archived);
+    } else if (result == 'restored') {
+      controller.setTab(WishlistTab.active);
+
+      showUndoToast(
+        context,
+        message: '${wishlist.name} dikembalikan ke Wishlist',
+        onUndo: () => _undoRestore(context, wishlist.id),
+      );
+    }
   }
-}
 
   /// Tombol Urungkan pada toast pemulihan akan mengarsipkan kembali item.
-  Future<void> _undoRestore(
-    BuildContext context,
-    String wishlistId,
-  ) async {
+  Future<void> _undoRestore(BuildContext context, String wishlistId) async {
     if (!context.mounted) return;
 
     final wishlist = controller.byId(wishlistId);
     if (wishlist == null || wishlist.status != WishlistStatus.active) return;
 
-    final archived = await _actions.archive(
-      context,
-      wishlist,
-      confirm: false,
-    );
+    final archived = await _actions.archive(context, wishlist, confirm: false);
 
     if (archived && context.mounted) {
       controller.setTab(WishlistTab.archived);
@@ -127,28 +117,21 @@ class WishlistScreen extends GetView<WishlistController> {
     );
   }
 
-  Widget _buildArchiveContent(
-    BuildContext context,
-    List<Wishlist> archived,
-  ) {
+  Widget _buildArchiveContent(BuildContext context, List<Wishlist> archived) {
     return Column(
       key: const ValueKey('wishlist-archive-content'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Row(
           children: [
-            _AddCircleButton(
-              onTap: () => _openForm(context),
-            ),
+            _AddCircleButton(onTap: () => _openForm(context)),
             const Spacer(),
             _tabs(isArchive: true),
           ],
         ),
         const SizedBox(height: 12),
         WishlistArchiveList(
-          items: [
-            for (final wishlist in archived) wishlist.toArchivedItem(),
-          ],
+          items: [for (final wishlist in archived) wishlist.toArchivedItem()],
           onDetail: (item) {
             final wishlist = controller.byId(item.id);
             if (wishlist != null) {
@@ -180,9 +163,7 @@ class WishlistScreen extends GetView<WishlistController> {
       children: [
         Row(
           children: [
-            _AddCircleButton(
-              onTap: () => _openForm(context),
-            ),
+            _AddCircleButton(onTap: () => _openForm(context)),
             const Spacer(),
             _tabs(isArchive: false),
           ],
@@ -222,27 +203,11 @@ class WishlistScreen extends GetView<WishlistController> {
         const WishlistSearchRow(),
         const SizedBox(height: 12),
 
-        if (list.isEmpty)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 40),
-            child: Text(
-              'Belum ada wishlist.',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 13,
-                color: AppColors.textSecondary,
-              ),
-            ),
-          )
-        else
-          for (final wishlist in list)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: WishlistCard(
-                item: wishlist,
-                onDetail: () => _openDetail(context, wishlist),
-              ),
-            ),
+        WishlistPaginatedList(
+          items: list,
+          pageSize: 5,
+          onDetail: (wishlist) => _openDetail(context, wishlist),
+        ),
       ],
     );
   }
@@ -261,10 +226,7 @@ class WishlistScreen extends GetView<WishlistController> {
             gradient: LinearGradient(
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
-              colors: [
-                AppColors.mint,
-                Colors.white,
-              ],
+              colors: [AppColors.mint, Colors.white],
               stops: [0, 0.4],
             ),
           ),
@@ -273,9 +235,7 @@ class WishlistScreen extends GetView<WishlistController> {
             child: Obx(() {
               if (controller.isLoading.value && controller.items.isEmpty) {
                 return const Center(
-                  child: CircularProgressIndicator(
-                    color: AppColors.primary,
-                  ),
+                  child: CircularProgressIndicator(color: AppColors.primary),
                 );
               }
 
@@ -287,9 +247,7 @@ class WishlistScreen extends GetView<WishlistController> {
                     children: [
                       Text(
                         controller.errorMessage.value!,
-                        style: const TextStyle(
-                          color: AppColors.textSecondary,
-                        ),
+                        style: const TextStyle(color: AppColors.textSecondary),
                       ),
                       TextButton(
                         onPressed: controller.load,
@@ -300,8 +258,7 @@ class WishlistScreen extends GetView<WishlistController> {
                 );
               }
 
-              final isArchive =
-                  controller.tab.value == WishlistTab.archived;
+              final isArchive = controller.tab.value == WishlistTab.archived;
               final pendingCount = controller.pendingCount;
               final focusPending = controller.focusPending;
               final list = controller.visible;
@@ -388,11 +345,7 @@ class _AddCircleButton extends StatelessWidget {
             color: AppColors.primary,
             shape: BoxShape.circle,
           ),
-          child: const Icon(
-            Icons.add,
-            size: 22,
-            color: Colors.white,
-          ),
+          child: const Icon(Icons.add, size: 22, color: Colors.white),
         ),
       ),
     );
@@ -401,10 +354,7 @@ class _AddCircleButton extends StatelessWidget {
 
 /// Muncul saat daftar hanya menampilkan Wishlist yang masa tundanya selesai.
 class _PendingFilterNotice extends StatelessWidget {
-  const _PendingFilterNotice({
-    required this.count,
-    required this.onClear,
-  });
+  const _PendingFilterNotice({required this.count, required this.onClear});
 
   final int count;
   final VoidCallback onClear;
@@ -420,11 +370,7 @@ class _PendingFilterNotice extends StatelessWidget {
       ),
       child: Row(
         children: [
-          const Icon(
-            Icons.hourglass_bottom,
-            size: 16,
-            color: AppColors.error,
-          ),
+          const Icon(Icons.hourglass_bottom, size: 16, color: AppColors.error),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
@@ -446,10 +392,7 @@ class _PendingFilterNotice extends StatelessWidget {
             ),
             child: const Text(
               'Tampilkan semua',
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w800,
-              ),
+              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800),
             ),
           ),
         ],
@@ -460,10 +403,7 @@ class _PendingFilterNotice extends StatelessWidget {
 
 /// Menjalankan [onLaunch] sekali setelah halaman pertama kali tampil.
 class _LaunchHandler extends StatefulWidget {
-  const _LaunchHandler({
-    required this.child,
-    required this.onLaunch,
-  });
+  const _LaunchHandler({required this.child, required this.onLaunch});
 
   final Widget child;
   final Future<void> Function(BuildContext context) onLaunch;
