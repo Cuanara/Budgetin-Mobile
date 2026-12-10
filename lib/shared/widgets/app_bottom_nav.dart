@@ -22,7 +22,7 @@ class AppBottomNav extends StatelessWidget {
     _NavItem('Beranda', Icons.home_outlined),
     _NavItem('Wishlist', Icons.favorite_border),
     _NavItem('Budget', Icons.pie_chart_outline),
-    _NavItem('Tabungan', Icons.savings_outlined),
+    _NavItem('Tabungan', Icons.account_balance_wallet_outlined,),
     _NavItem('Riwayat', Icons.history),
   ];
 

@@ -48,4 +48,9 @@ class AppColors {
   // Ikon notifikasi kuning (Masa Tunda)
   static const warningSoft = Color(0xFFFFE8B0);
   static const warning = Color(0xFFE0A100);
+
+  static const Color wishlistDetailText = Color(0xFF064B37);
+  static const Color wishlistDetailFill = Color(0xFFEAF6F0);
+  static const Color wishlistDetailBorder = Color(0xFFA6D8C1);
+  static const Color wishlistDetailShadow = Color(0x1F164B3B);
 }

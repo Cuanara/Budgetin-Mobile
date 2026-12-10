@@ -1,136 +1,381 @@
+import 'dart:convert';
+
+import 'package:dio/dio.dart';
+
+import '../../../../core/config/api_endpoint.dart';
+import '../../../../core/network/dio_error_mapper.dart';
+import '../../../../core/utils/formatter.dart';
 import '../../../transactions/domain/entities/transaction_input.dart';
 import '../models/dashboard_model.dart';
 import '../models/yearly_expense_model.dart';
 
 abstract class DashboardRemoteDataSource {
   Future<DashboardModel> getSummary();
+
   Future<YearlyExpenseModel> getYearlyExpense(int year);
+
   Future<void> saveTransaction(TransactionInput input);
 }
 
-/// Data contoh sampai endpoint ringkasan & pengeluaran tahunan tersedia.
-/// Transaksi asli ditangani TransactionRemoteDataSource; saveTransaction di sini
-/// hanya mencatat ke memori supaya saldo & grafik contoh ikut berubah.
-///
-/// PENTING: harus satu instance saja (jangan dibuat ulang tiap dipanggil).
-class DashboardMockDataSource implements DashboardRemoteDataSource {
-  static const int _baseBalance = 1650000;
-  static const int _baseSavings = 10650000;
-  static const int _baseSpending = 2350000;
-  static const int _monthlyBudget = 4000000;
+class DashboardRemoteDataSourceImpl implements DashboardRemoteDataSource {
+  DashboardRemoteDataSourceImpl(this.dio);
 
-  /// Transaksi yang ditambah user (yang terbaru di akhir list).
-  final List<TransactionInput> _added = [];
-
-  @override
-  Future<void> saveTransaction(TransactionInput input) async {
-    await Future<void>.delayed(const Duration(milliseconds: 100));
-    _added.add(input);
-  }
+  final Dio dio;
 
   @override
   Future<DashboardModel> getSummary() async {
-    await Future<void>.delayed(const Duration(milliseconds: 600));
+    try {
+      final response = await dio.get(ApiEndpoint.dashboard);
+      final root = _asMap(response.data, 'Respons dashboard');
+      final data = _asMap(root['data'] ?? root, 'Data dashboard');
 
-    var balance = _baseBalance;
-    var savings = _baseSavings;
-    var spending = _baseSpending;
+      final balanceData = _asMapOrEmpty(data['current_balance']);
+      final savingsData = _asMapOrEmpty(data['current_savings']);
+      final monthlyData = _asMapOrEmpty(data['monthly_expense']);
+      final expenseSummary = _asMapOrEmpty(data['expense_summary']);
 
-    for (final t in _added) {
-      final isIncome = t.kind == TransactionKind.income;
-      if (isIncome) {
-        balance += t.amount;
-        if (t.category == 'Tabungan') savings += t.amount;
-      } else {
-        spending += t.amount;
-        if (t.source == 'Tabungan') {
-          savings -= t.amount;
-        } else {
-          balance -= t.amount;
+      final monthlyTotal = _toInt(monthlyData['total']);
+      final monthlyPercentage =
+          _toDouble(monthlyData['percentage_of_budget']);
+
+      final categories = <CategoryExpenseModel>[];
+      final rawCategories = monthlyData['by_category'];
+
+      if (rawCategories is List) {
+        for (final rawCategory in rawCategories) {
+          if (rawCategory is! Map) continue;
+
+          final category = Map<String, dynamic>.from(rawCategory);
+          final name = category['name']?.toString().trim();
+
+          categories.add(
+            CategoryExpenseModel(
+              name: name == null || name.isEmpty ? 'Lainnya' : name,
+              percent: _toDouble(category['percentage']),
+            ),
+          );
         }
       }
+
+      // Gunakan monthly_expense sebagai fallback jika expense_summary
+      // kosong atau belum terisi oleh API.
+      final apiSpentAmount = _tryInt(expenseSummary['spent_amount']);
+      final spendingAmount = apiSpentAmount == null ||
+              (apiSpentAmount == 0 && monthlyTotal > 0)
+          ? monthlyTotal
+          : apiSpentAmount;
+
+      final apiSpendingPercentage =
+          _tryDouble(expenseSummary['percentage_used']);
+      final spendingPercentage = apiSpendingPercentage == null ||
+              (apiSpendingPercentage == 0 && monthlyPercentage > 0)
+          ? monthlyPercentage
+          : apiSpendingPercentage;
+
+      var budgetAmount = _toInt(expenseSummary['budget_amount']);
+
+      // Jika API belum memberi budget_amount, hitung dari total dan persentase.
+      if (budgetAmount == 0 &&
+          spendingAmount > 0 &&
+          spendingPercentage > 0) {
+        budgetAmount =
+            (spendingAmount * 100 / spendingPercentage).round();
+      }
+
+      final remainingForWishlist =
+          _tryInt(savingsData['remaining_for_wishlist']);
+
+      final savingsNote = remainingForWishlist == null
+          ? 'Informasi target wishlist belum tersedia.'
+          : remainingForWishlist > 0
+              ? 'Kamu masih perlu menabung '
+                  '${Formatter.rupiah(remainingForWishlist, dot: true)} '
+                  'lagi untuk mencapai wishlist.'
+              : 'Target wishlist sudah tercapai.';
+
+      return DashboardModel(
+        userName: data['user_name']?.toString() ?? '',
+        balance: _toInt(balanceData['amount']),
+        balanceBadge:
+            balanceData['badge']?.toString() ??
+            data['balance_badge']?.toString(),
+        balanceNote: balanceData['note']?.toString() ??
+            data['balance_note']?.toString() ??
+            'Saldo pada dompet utama',
+        savings: _toInt(savingsData['amount']),
+        savingsNote: savingsNote,
+        monthlyExpense: monthlyTotal,
+        budgetUsedPercent: monthlyPercentage,
+        categoryExpenses: categories,
+        spendingPercent: spendingPercentage.clamp(0.0, 100.0).toDouble(),
+        spendingAmount: spendingAmount,
+        spendingCaption: budgetAmount > 0
+            ? 'Terpakai dari ${Formatter.rupiah(budgetAmount, dot: true)}'
+            : 'Total pengeluaran bulan ini',
+      );
+    } on DioException catch (e) {
+      throw mapDioException(e);
     }
-
-    final spendingPercent =
-        (spending * 100 / _monthlyBudget).clamp(0.0, 100.0).toDouble();
-
-    return DashboardModel(
-      userName: 'Nadia',
-      balance: balance,
-      balanceBadge: '-15 hari',
-      balanceNote: 'Dengan perkiraan pengeluaran bulan ini: Rp. 55.000',
-      savings: savings,
-      savingsNote:
-          'Kamu masih perlu menabung Rp. 10.000.000 lagi untuk mencapai wishlist.',
-      monthlyExpense: 650000,
-      budgetUsedPercent: 4.5,
-      categoryExpenses: const [
-        CategoryExpenseModel(name: 'Transportasi', percent: 35),
-        CategoryExpenseModel(name: 'Tinggal', percent: 60),
-        CategoryExpenseModel(name: 'Makan', percent: 80),
-        CategoryExpenseModel(name: 'Jajan', percent: 65),
-        CategoryExpenseModel(name: 'Lainnya', percent: 30),
-      ],
-      spendingPercent: spendingPercent,
-      spendingAmount: spending,
-      spendingCaption: 'Terpakai dari Rp 4.000.000',
-    );
   }
 
   @override
   Future<YearlyExpenseModel> getYearlyExpense(int year) async {
-    await Future<void>.delayed(const Duration(milliseconds: 500));
+    try {
+      final response = await dio.get(
+        ApiEndpoint.annualExpenses,
+        queryParameters: {'year': year},
+      );
 
-    const baseTotals = [
-      500000, 560000, 640000, 600000, 800000, 800000,
-      800000, 620000, 800000, 1250000, 680000, 600000,
-    ];
-    const shares = [0.35, 0.20, 0.20, 0.15, 0.10];
-    const names = ['Makan', 'Transportasi', 'Tempat Tinggal', 'Jajan', 'Lainnya'];
+      final root = _asMap(response.data, 'Respons pengeluaran tahunan');
+      final data = _decode(root['data'] ?? root);
+      final rows = _extractYearRows(data, year);
 
-    final isCurrentYear = year == DateTime.now().year;
-    final factor = isCurrentYear ? 1.0 : 0.85;
-
-    final months = <MonthlyExpenseModel>[];
-    var yearTotal = 0;
-    for (var i = 0; i < baseTotals.length; i++) {
-      final monthNo = i + 1;
-      final baseTotal = ((baseTotals[i] * factor) / 1000).round() * 1000;
-
-      // kategori dasar
-      final amounts = <String, int>{
-        for (var c = 0; c < names.length; c++)
-          names[c]: (baseTotal * shares[c]).round(),
-      };
-
-      // tambahkan pengeluaran yang diinput user di bulan & tahun ini
-      var total = baseTotal;
-      for (final t in _added) {
-        if (t.kind != TransactionKind.expense) continue;
-        if (t.date.year != year || t.date.month != monthNo) continue;
-        amounts[t.category] = (amounts[t.category] ?? 0) + t.amount;
-        total += t.amount;
+      if (rows.isEmpty) {
+        throw const FormatException(
+          'API pengeluaran tahunan belum mengirim data bulanan.',
+        );
       }
 
-      yearTotal += total;
-      months.add(
-        MonthlyExpenseModel(
-          month: monthNo,
-          percent: total / 20000, // anggap budget bulanan Rp 2.000.000
+      final metadata = data is Map
+          ? Map<String, dynamic>.from(data)
+          : <String, dynamic>{};
+
+      final monthByNumber = <int, MonthlyExpenseModel>{};
+
+      for (var index = 0; index < rows.length; index++) {
+        final rawRow = rows[index];
+
+        if (rawRow is num || rawRow is String) {
+          final month = index + 1;
+          if (month <= 12) {
+            final total = _toInt(rawRow);
+            monthByNumber[month] = MonthlyExpenseModel(
+              month: month,
+              percent: 0,
+              total: total,
+              categories: const [],
+            );
+          }
+          continue;
+        }
+
+        if (rawRow is! Map) continue;
+
+        final row = Map<String, dynamic>.from(rawRow);
+        final monthValue = _tryInt(row['month'] ?? row['month_number']);
+        final month = monthValue != null && monthValue >= 1 && monthValue <= 12
+            ? monthValue
+            : index + 1;
+
+        if (month > 12) continue;
+
+        final total = _toInt(
+          row['total'] ??
+              row['total_expense'] ??
+              row['expense_amount'] ??
+              row['amount'],
+        );
+
+        final rawCategories = row['categories'] ?? row['by_category'];
+        final categories = _readMonthCategories(rawCategories);
+
+        monthByNumber[month] = MonthlyExpenseModel(
+          month: month,
+          percent: _toDouble(
+            row['percentage'] ??
+                row['percent'] ??
+                row['percentage_of_budget'],
+          ),
           total: total,
-          categories: [
-            for (final e in amounts.entries)
-              MonthCategoryExpenseModel(name: e.key, amount: e.value),
-          ],
+          categories: categories,
+        );
+      }
+
+      final months = List<MonthlyExpenseModel>.generate(
+        12,
+        (index) =>
+            monthByNumber[index + 1] ??
+            MonthlyExpenseModel(
+              month: index + 1,
+              percent: 0,
+              total: 0,
+              categories: const [],
+            ),
+      );
+
+      final calculatedTotal =
+          months.fold<int>(0, (sum, month) => sum + month.total);
+
+      final totalFromApi = _tryInt(
+        metadata['total'] ??
+            metadata['total_expense'] ??
+            metadata['year_total'],
+      );
+
+      return YearlyExpenseModel(
+        year: _tryInt(metadata['year']) ?? year,
+        total: totalFromApi ?? calculatedTotal,
+        budgetUsedPercent: _toDouble(
+          metadata['budget_used_percent'] ??
+              metadata['percentage_of_budget'] ??
+              metadata['percentage_used'],
+        ),
+        months: months,
+      );
+    } on DioException catch (e) {
+      throw mapDioException(e);
+    }
+  }
+
+  @override
+  Future<void> saveTransaction(TransactionInput input) async {
+    try {
+      final savingPlanId = input.savingsGoalId?.trim();
+      final note = input.note?.trim();
+
+      await dio.post(
+        ApiEndpoint.transactions,
+        data: {
+          'category_id': input.categoryId,
+          'wallet_id': input.walletId,
+          if (savingPlanId != null && savingPlanId.isNotEmpty)
+            'saving_plan_id': savingPlanId,
+          'type': input.kind == TransactionKind.income ? 'income' : 'expense',
+          'amount': input.amount,
+          'transaction_date': Formatter.ymd(input.date),
+          'description': input.title.trim(),
+          if (note != null && note.isNotEmpty) 'notes': note,
+        },
+      );
+    } on DioException catch (e) {
+      throw mapDioException(e);
+    }
+  }
+
+  List<dynamic> _extractYearRows(dynamic data, int year) {
+    final decoded = _decode(data);
+
+    if (decoded is List) return decoded;
+
+    if (decoded is Map) {
+      final map = Map<String, dynamic>.from(decoded);
+
+      for (final key in const [
+        'months',
+        'monthly_expenses',
+        'monthly_data',
+        'by_month',
+        'expenses',
+      ]) {
+        final value = map[key];
+
+        if (value is List) return value;
+
+        if (value is Map && value.isNotEmpty) {
+          return _extractYearRows(value, year);
+        }
+      }
+
+      final yearRows = map[year.toString()];
+      if (yearRows is List) return yearRows;
+
+      // Mendukung format object dengan nomor bulan sebagai key:
+      // {"1": 100000, "2": 200000, ...}
+      final monthEntries = map.entries.where((entry) {
+        final month = int.tryParse(entry.key);
+        return month != null && month >= 1 && month <= 12;
+      }).toList()
+        ..sort(
+          (a, b) => int.parse(a.key).compareTo(int.parse(b.key)),
+        );
+
+      if (monthEntries.isNotEmpty) {
+        return monthEntries
+            .map(
+              (entry) => <String, dynamic>{
+                'month': int.parse(entry.key),
+                'total': entry.value,
+              },
+            )
+            .toList();
+      }
+    }
+
+    throw const FormatException(
+      'Format data pengeluaran tahunan belum dikenali.',
+    );
+  }
+
+  List<MonthCategoryExpenseModel> _readMonthCategories(dynamic raw) {
+    if (raw is! List) return const [];
+
+    final result = <MonthCategoryExpenseModel>[];
+
+    for (final item in raw) {
+      if (item is! Map) continue;
+
+      final category = Map<String, dynamic>.from(item);
+      final name = (category['name'] ?? category['category_name'])
+          ?.toString()
+          .trim();
+
+      result.add(
+        MonthCategoryExpenseModel(
+          name: name == null || name.isEmpty ? 'Lainnya' : name,
+          amount: _toInt(category['amount'] ?? category['total']),
         ),
       );
     }
 
-    return YearlyExpenseModel(
-      year: year,
-      total: yearTotal,
-      budgetUsedPercent: isCurrentYear ? 36 : 31,
-      months: months,
-    );
+    return result;
+  }
+
+  Map<String, dynamic> _asMapOrEmpty(dynamic value) {
+    if (value == null) return const <String, dynamic>{};
+    return _asMap(value, 'Objek dashboard');
+  }
+
+  Map<String, dynamic> _asMap(dynamic value, String label) {
+    final decoded = _decode(value);
+
+    if (decoded is Map<String, dynamic>) return decoded;
+    if (decoded is Map) return Map<String, dynamic>.from(decoded);
+
+    throw FormatException('$label bukan objek JSON.');
+  }
+
+  dynamic _decode(dynamic value) {
+    var result = value;
+
+    // Menangani respons JSON biasa maupun JSON yang ter-encode dua kali.
+    for (var i = 0; i < 2 && result is String; i++) {
+      final text = result.trim();
+
+      if (text.isEmpty) {
+        throw const FormatException('Respons API kosong.');
+      }
+
+      try {
+        result = jsonDecode(text);
+      } on FormatException {
+        throw const FormatException('Respons API bukan JSON valid.');
+      }
+    }
+
+    return result;
+  }
+
+  int _toInt(dynamic value) => _tryInt(value) ?? 0;
+
+  int? _tryInt(dynamic value) {
+    if (value is num) return value.toInt();
+    return num.tryParse(value?.toString() ?? '')?.toInt();
+  }
+
+  double _toDouble(dynamic value) => _tryDouble(value) ?? 0;
+
+  double? _tryDouble(dynamic value) {
+    if (value is num) return value.toDouble();
+    return double.tryParse(value?.toString() ?? '');
   }
 }

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+
 import '../../../../core/theme/app_colors.dart';
 import '../../domain/entities/transaction_input.dart';
 
@@ -14,8 +15,10 @@ Future<TransactionInput?> showTransactionFormDialog(
   required List<FormOption> wallets, // Budget Bulanan, Tabungan
   required List<FormOption> savingsGoals, // Dana Darurat, dst.
   required String incomeCategoryId, // category_id pemasukan
-  required String budgetExpenseCategoryId, // category_id pengeluaran dari Budget Bulanan
-  required String savingsExpenseCategoryId, // category_id pengeluaran dari Tabungan
+  required String
+  budgetExpenseCategoryId, // category_id pengeluaran dari Budget Bulanan
+  required String
+  savingsExpenseCategoryId, // category_id pengeluaran dari Tabungan
   TransactionKind initialKind = TransactionKind.income,
 }) {
   return showGeneralDialog<TransactionInput>(
@@ -114,11 +117,11 @@ class _TransactionFormDialogState extends State<TransactionFormDialog> {
     });
   }
 
-  int get _amountValue =>
-      int.tryParse(_amountC.text.replaceAll('.', '')) ?? 0;
+  int get _amountValue => int.tryParse(_amountC.text.replaceAll('.', '')) ?? 0;
 
-  void _addQuick(int value) {
-    final text = _groupThousands(_amountValue + value);
+  /// Klik chip = nominal diganti sesuai angka chip (bukan ditambah).
+  void _setQuick(int value) {
+    final text = _groupThousands(value);
     _amountC.value = TextEditingValue(
       text: text,
       selection: TextSelection.collapsed(offset: text.length),
@@ -249,8 +252,9 @@ class _TransactionFormDialogState extends State<TransactionFormDialog> {
                   children: [
                     for (final q in _quickAmounts)
                       _QuickChip(
-                        label: '+${_groupThousands(q)}',
-                        onTap: () => _addQuick(q),
+                        label: _groupThousands(q), // tanpa tanda "+"
+                        selected: _amountValue == q,
+                        onTap: () => _setQuick(q),
                       ),
                   ],
                 ),
@@ -267,9 +271,8 @@ class _TransactionFormDialogState extends State<TransactionFormDialog> {
                     decoration: _decoration(
                       hint: _isIncome ? 'Contoh: Gaji' : 'Contoh: Makan siang',
                     ),
-                    validator: (v) => (v == null || v.trim().isEmpty)
-                        ? 'Wajib diisi'
-                        : null,
+                    validator: (v) =>
+                        (v == null || v.trim().isEmpty) ? 'Wajib diisi' : null,
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -346,10 +349,7 @@ class _TransactionFormDialogState extends State<TransactionFormDialog> {
                 const Text(
                   'Data otomatis memengaruhi saldo tabungan & persentase budget kamu.',
                   textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 9,
-                    color: AppColors.textSecondary,
-                  ),
+                  style: TextStyle(fontSize: 9, color: AppColors.textSecondary),
                 ),
               ],
             ),
@@ -419,7 +419,11 @@ InputDecoration _decoration({String? hint, Widget? prefix, Widget? suffix}) {
     prefix: prefix,
     suffixIcon: suffix,
     suffixIconConstraints: const BoxConstraints(minWidth: 36, minHeight: 20),
-    errorStyle: const TextStyle(fontSize: 9, height: 1.2, color: AppColors.expense),
+    errorStyle: const TextStyle(
+      fontSize: 9,
+      height: 1.2,
+      color: AppColors.expense,
+    ),
     filled: true,
     fillColor: AppColors.fieldFill,
     isDense: true,
@@ -600,15 +604,20 @@ class _KindTab extends StatelessWidget {
 }
 
 class _QuickChip extends StatelessWidget {
-  const _QuickChip({required this.label, required this.onTap});
+  const _QuickChip({
+    required this.label,
+    required this.onTap,
+    this.selected = false,
+  });
 
   final String label;
   final VoidCallback onTap;
+  final bool selected;
 
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: AppColors.fieldFill,
+      color: selected ? AppColors.primary : AppColors.fieldFill,
       borderRadius: BorderRadius.circular(20),
       child: InkWell(
         borderRadius: BorderRadius.circular(20),
@@ -617,10 +626,10 @@ class _QuickChip extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
           child: Text(
             label,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 10,
               fontWeight: FontWeight.w600,
-              color: AppColors.textPrimary,
+              color: selected ? Colors.white : AppColors.textPrimary,
             ),
           ),
         ),
@@ -634,9 +643,9 @@ class _QuickChip extends StatelessWidget {
 // ---------------------------------------------------------------------------
 
 String _groupThousands(int value) => value.toString().replaceAllMapped(
-      RegExp(r'\B(?=(\d{3})+(?!\d))'),
-      (_) => '.',
-    );
+  RegExp(r'\B(?=(\d{3})+(?!\d))'),
+  (_) => '.',
+);
 
 class _ThousandsFormatter extends TextInputFormatter {
   @override

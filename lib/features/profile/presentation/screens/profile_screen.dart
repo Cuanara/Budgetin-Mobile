@@ -25,159 +25,6 @@ class ProfileScreen extends GetView<ProfileController> {
 
   static const double _maxWidth = 480;
 
-  // Dialog untuk Ubah Nama
-  void _showEditNameDialog(BuildContext context, String currentName) {
-    final nameC = TextEditingController(text: currentName);
-    final formKey = GlobalKey<FormState>();
-
-    showDialog(
-      context: context,
-      barrierColor: Colors.black54,
-      builder: (ctx) {
-        return Dialog(
-          backgroundColor: Colors.white,
-          surfaceTintColor: Colors.transparent,
-          insetPadding: const EdgeInsets.symmetric(horizontal: 24),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(24),
-          ),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 340),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
-              child: Form(
-                key: formKey,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
-                      children: [
-                        const Expanded(
-                          child: Text(
-                            'Ubah Nama',
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w800,
-                              color: AppColors.textPrimary,
-                            ),
-                          ),
-                        ),
-                        InkWell(
-                          onTap: () => Navigator.pop(ctx),
-                          customBorder: const CircleBorder(),
-                          child: Container(
-                            width: 28,
-                            height: 28,
-                            decoration: const BoxDecoration(
-                              color: AppColors.fieldFill,
-                              shape: BoxShape.circle,
-                            ),
-                            child: const Icon(Icons.close, size: 16),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-                    TextFormField(
-                      controller: nameC,
-                      autofocus: true,
-                      textCapitalization: TextCapitalization.words,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.textPrimary,
-                      ),
-                      decoration: InputDecoration(
-                        hintText: 'Masukkan nama kamu',
-                        hintStyle: const TextStyle(
-                          fontSize: 12,
-                          color: AppColors.textSecondary,
-                        ),
-                        filled: true,
-                        fillColor: AppColors.fieldFill,
-                        isDense: true,
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 12,
-                        ),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide: BorderSide.none,
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide: const BorderSide(
-                            color: AppColors.primary,
-                          ),
-                        ),
-                      ),
-                      validator: (val) {
-                        if (val == null || val.trim().isEmpty) {
-                          return 'Nama tidak boleh kosong';
-                        }
-                        return null;
-                      },
-                    ),
-                    const SizedBox(height: 20),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: SizedBox(
-                            height: 42,
-                            child: OutlinedButton(
-                              onPressed: () => Navigator.pop(ctx),
-                              style: OutlinedButton.styleFrom(
-                                foregroundColor: AppColors.textPrimary,
-                                side: const BorderSide(
-                                  color: AppColors.inputBorder,
-                                ),
-                                shape: const StadiumBorder(),
-                              ),
-                              child: const Text(
-                                'Batal',
-                                style: TextStyle(fontWeight: FontWeight.w700),
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          flex: 2,
-                          child: SizedBox(
-                            height: 42,
-                            child: ElevatedButton(
-                              onPressed: () {
-                                if (formKey.currentState?.validate() ?? false) {
-                                  Navigator.pop(ctx);
-                                  controller.updateName(nameC.text);
-                                }
-                              },
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: AppColors.primary,
-                                foregroundColor: Colors.white,
-                                elevation: 0,
-                                shape: const StadiumBorder(),
-                              ),
-                              child: const Text(
-                                'Simpan',
-                                style: TextStyle(fontWeight: FontWeight.w700),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        );
-      },
-    );
-  }
-
   // BottomSheet untuk Foto Profil
   void _showImagePickerOption(BuildContext context, bool hasPhoto) {
     showModalBottomSheet(
@@ -297,7 +144,23 @@ class ProfileScreen extends GetView<ProfileController> {
       bottomNavigationBar: AppBottomNav(
         currentIndex: -1,
         onTap: (index) {
-          if (index == 0) Get.back();
+          switch (index) {
+            case 0:
+              Get.offAllNamed(AppRoutes.dashboard);
+              break;
+            case 1:
+              Get.offAllNamed(AppRoutes.wishlist);
+              break;
+            case 2:
+              Get.offAllNamed(AppRoutes.budget);
+              break;
+            case 3:
+              Get.offAllNamed(AppRoutes.savings);
+              break;
+            case 4:
+              Get.offAllNamed(AppRoutes.history);
+              break;
+          }
         },
       ),
       body: Container(
@@ -395,14 +258,13 @@ class ProfileScreen extends GetView<ProfileController> {
                       displayName: displayName,
                       displayPhotoUrl: displayPhotoUrl,
                       onTapEditPhoto: () {
-                        // Opsi hapus hanya untuk foto yang disimpan oleh aplikasi/API,
-                        // bukan foto Google.
                         final hasAppPhoto =
                             p.photoUrl?.trim().isNotEmpty == true;
                         _showImagePickerOption(context, hasAppPhoto);
                       },
-                      onTapEditName: () =>
-                          _showEditNameDialog(context, displayName),
+                      onSaveName: (name) {
+                        controller.updateName(name);
+                      },
                     ),
                     const VGap(12),
                     _AccountCard(
@@ -441,24 +303,74 @@ class _ProfileTopBar extends StatelessWidget {
   }
 }
 
-class _ProfileCard extends StatelessWidget {
+class _ProfileCard extends StatefulWidget {
   const _ProfileCard({
     required this.profile,
     required this.displayName,
     required this.displayPhotoUrl,
     required this.onTapEditPhoto,
-    required this.onTapEditName,
+    required this.onSaveName,
   });
 
   final UserProfile profile;
   final String displayName;
   final String? displayPhotoUrl;
   final VoidCallback onTapEditPhoto;
-  final VoidCallback onTapEditName;
+  final ValueChanged<String> onSaveName;
+
+  @override
+  State<_ProfileCard> createState() => _ProfileCardState();
+}
+
+class _ProfileCardState extends State<_ProfileCard> {
+  final _nameFormKey = GlobalKey<FormState>();
+  late final TextEditingController _nameController;
+  bool _isEditingName = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _nameController = TextEditingController(text: widget.displayName);
+  }
+
+  @override
+  void didUpdateWidget(covariant _ProfileCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+
+    if (!_isEditingName && oldWidget.displayName != widget.displayName) {
+      _nameController.text = widget.displayName;
+    }
+  }
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    super.dispose();
+  }
+
+  void _startEditingName() {
+    _nameController.text = widget.displayName;
+    setState(() => _isEditingName = true);
+  }
+
+  void _cancelEditingName() {
+    FocusScope.of(context).unfocus();
+    _nameController.text = widget.displayName;
+    setState(() => _isEditingName = false);
+  }
+
+  void _saveName() {
+    if (!(_nameFormKey.currentState?.validate() ?? false)) return;
+
+    final name = _nameController.text.trim();
+    FocusScope.of(context).unfocus();
+    setState(() => _isEditingName = false);
+    widget.onSaveName(name);
+  }
 
   @override
   Widget build(BuildContext context) {
-    final imageUrl = displayPhotoUrl?.trim();
+    final imageUrl = widget.displayPhotoUrl?.trim();
     final hasPhoto = imageUrl != null && imageUrl.isNotEmpty;
 
     return DashboardCard(
@@ -499,53 +411,174 @@ class _ProfileCard extends StatelessWidget {
             ),
           ),
           const VGap(12),
-          Center(
-            child: InkWell(
-              onTap: onTapEditName,
-              borderRadius: BorderRadius.circular(8),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Flexible(
-                      child: Text(
-                        displayName,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.textPrimary,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    const Icon(
-                      Icons.edit_outlined,
-                      size: 16,
-                      color: AppColors.textSecondary,
-                    ),
-                  ],
+
+          // Nama tetap tampil; berubah menjadi kolom input saat diedit.
+          if (_isEditingName) _buildNameEditor() else _buildNameDisplay(),
+
+          // Sembunyikan Bergabung dan tombol foto selama edit nama.
+          if (!_isEditingName) ...[
+            if (widget.profile.joinedAt != null) ...[
+              const SizedBox(height: 8),
+              Text(
+                'Bergabung ${Formatter.shortDate(widget.profile.joinedAt!)}',
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 11,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            ],
+            const VGap(14),
+            SecondaryButton(
+              label: hasPhoto ? 'Ubah Foto Profil' : 'Tambah Foto Profil',
+              onPressed: widget.onTapEditPhoto,
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildNameDisplay() {
+    return Center(
+      child: InkWell(
+        onTap: _startEditingName,
+        borderRadius: BorderRadius.circular(8),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(
+                child: Text(
+                  widget.displayName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
+              const Icon(
+                Icons.edit_outlined,
+                size: 16,
+                color: AppColors.textSecondary,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildNameEditor() {
+    return Form(
+      key: _nameFormKey,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text(
+            'Nama',
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: AppColors.textPrimary,
+            ),
+          ),
+          const SizedBox(height: 6),
+          TextFormField(
+            controller: _nameController,
+            autofocus: true,
+            maxLength: 30,
+            textCapitalization: TextCapitalization.words,
+            textInputAction: TextInputAction.done,
+            style: const TextStyle(fontSize: 16, color: AppColors.textPrimary),
+            decoration: InputDecoration(
+              hintText: 'Masukkan nama kamu',
+              filled: true,
+              fillColor: Colors.white,
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 18,
+                vertical: 13,
+              ),
+              counterStyle: const TextStyle(
+                fontSize: 12,
+                color: AppColors.textSecondary,
+              ),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(18),
+                borderSide: const BorderSide(
+                  color: AppColors.primary,
+                  width: 1.5,
+                ),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(18),
+                borderSide: const BorderSide(
+                  color: AppColors.primary,
+                  width: 1.5,
+                ),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(18),
+                borderSide: const BorderSide(
+                  color: AppColors.primary,
+                  width: 1.8,
                 ),
               ),
             ),
+            validator: (value) {
+              if (value == null || value.trim().isEmpty) {
+                return 'Nama tidak boleh kosong';
+              }
+              return null;
+            },
+            onFieldSubmitted: (_) => _saveName(),
           ),
-          if (profile.joinedAt != null) ...[
-            const SizedBox(height: 2),
-            Text(
-              'Bergabung ${Formatter.shortDate(profile.joinedAt!)}',
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 11,
-                color: AppColors.textSecondary,
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: SizedBox(
+                  height: 48,
+                  child: OutlinedButton(
+                    onPressed: _cancelEditingName,
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppColors.textPrimary,
+                      backgroundColor: Colors.white,
+                      side: const BorderSide(color: AppColors.inputBorder),
+                      shape: const StadiumBorder(),
+                    ),
+                    child: const Text(
+                      'Batal',
+                      style: TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                ),
               ),
-            ),
-          ],
-          const VGap(14),
-          SecondaryButton(
-            label: hasPhoto ? 'Ubah Foto Profil' : 'Tambah Foto Profil',
-            onPressed: onTapEditPhoto,
+              const SizedBox(width: 12),
+              Expanded(
+                child: SizedBox(
+                  height: 48,
+                  child: ElevatedButton(
+                    onPressed: _saveName,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.primary,
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      shape: const StadiumBorder(),
+                    ),
+                    child: const Text(
+                      'Simpan',
+                      style: TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -553,8 +586,10 @@ class _ProfileCard extends StatelessWidget {
   }
 
   Widget _buildFallbackInitial() {
-    final name = displayName.trim();
-    final initial = name.isEmpty ? profile.initial : name[0].toUpperCase();
+    final name = widget.displayName.trim();
+    final initial = name.isEmpty
+        ? widget.profile.initial
+        : name[0].toUpperCase();
 
     return Center(
       child: Text(

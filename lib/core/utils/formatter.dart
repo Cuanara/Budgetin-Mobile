@@ -55,7 +55,7 @@ class Formatter {
 
   /// dot: true -> "Rp. 1.650.000" (seperti di kartu Figma), false -> "Rp 45.000"
   static String rupiah(int value, {bool dot = false}) =>
-      '${value < 0 ? '-' : ''}Rp${dot ? '.' : ''} ${thousands(value)}';
+      '${value < 0 ? '-' : ''}Rp${dot ? '' : ''} ${thousands(value)}';
 
   static String rupiahSigned(int value, {required bool income}) =>
       '${income ? '+' : '-'}Rp ${thousands(value)}';
