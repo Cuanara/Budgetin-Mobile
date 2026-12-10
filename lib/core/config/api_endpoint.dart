@@ -16,6 +16,20 @@ class ApiEndpoint {
   static const String transactions = '/transactions';
 
   // Dashboard
-  static const dashboard = '/dashboard';
-  static const annualExpenses = '/dashboard/annual-expenses';
+  static const String dashboard = '/dashboard';
+  static const String annualExpenses = '/dashboard/annual-expenses';
+
+  // Wishlist
+  // Wishlist
+  static const String wishlists = '/wishlists';
+
+  static String wishlistById(String id) =>
+      '$wishlists/${Uri.encodeComponent(id)}';
+
+  static String archiveWishlist(String id) => '${wishlistById(id)}/archive';
+
+  static String unarchiveWishlist(String id) => '${wishlistById(id)}/unarchive';
+
+  static String confirmWishlistPurchase(String id) =>
+      '${wishlistById(id)}/confirm-purchase';
 }

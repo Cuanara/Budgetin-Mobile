@@ -1,7 +1,7 @@
 enum WishlistCategory { goods, nonGoods }
 
 extension WishlistCategoryLabel on WishlistCategory {
-  String get label => this == WishlistCategory.goods ? 'Barang' : 'Non Barang';
+  String get label => this == WishlistCategory.goods ? 'Barang' : 'Bukan Barang';
 }
 
 enum WishlistStatus { active, archived }

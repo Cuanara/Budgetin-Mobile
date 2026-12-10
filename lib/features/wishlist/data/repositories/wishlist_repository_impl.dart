@@ -16,7 +16,15 @@ class WishlistRepositoryImpl implements WishlistRepository {
   Future<Either<Failure, List<Wishlist>>> getWishlists() {
     return guardCall(() async {
       final models = await remote.getAll();
-      return models.map((m) => m.toEntity()).toList();
+      return models.map((model) => model.toEntity()).toList();
+    });
+  }
+
+  @override
+  Future<Either<Failure, Wishlist>> getWishlistById(String id) {
+    return guardCall(() async {
+      final model = await remote.getById(id);
+      return model.toEntity();
     });
   }
 
