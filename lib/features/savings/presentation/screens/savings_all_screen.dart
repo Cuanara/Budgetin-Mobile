@@ -10,7 +10,7 @@ import '../../../../shared/widgets/search_sort_bar.dart';
 import '../../../notification/presentation/widgets/notification_bell.dart';
 import '../../domain/entities/savings_target.dart';
 import '../controllers/savings_controller.dart';
-import '../widgets/wishlist_list_dialog.dart';
+import '../widgets/savings_wishlist_item_card.dart';
 
 enum _Filter { all, active, done }
 
@@ -44,6 +44,9 @@ class _SavingsAllScreenState extends State<SavingsAllScreen> {
 
   final c = Get.find<SavingsController>();
 
+  final _sortPortal = OverlayPortalController();
+  final _sortLink = LayerLink();
+
   _Filter _filter = _Filter.all;
   _Sort _sort = _Sort.defaultOrder;
   String _query = '';
@@ -55,35 +58,6 @@ class _SavingsAllScreenState extends State<SavingsAllScreen> {
     }
     await Clipboard.setData(ClipboardData(text: t.link!));
     AppToast.success('Link pembelian disalin');
-  }
-
-  Future<void> _openSort() async {
-    final s = await showDialog<_Sort>(
-      context: context,
-      builder: (ctx) => SimpleDialog(
-        backgroundColor: Colors.white,
-        surfaceTintColor: Colors.transparent,
-        title: const Text(
-          'Urutkan dari',
-          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
-        ),
-        children: [
-          for (final e in _sortLabels.entries)
-            SimpleDialogOption(
-              onPressed: () => Navigator.of(ctx).pop(e.key),
-              child: Text(
-                e.value,
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: e.key == _sort ? FontWeight.w800 : FontWeight.w500,
-                  color: AppColors.textPrimary,
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
-    if (s != null) setState(() => _sort = s);
   }
 
   bool _matchFilter(SavingsTarget t) {
@@ -284,22 +258,117 @@ class _SavingsAllScreenState extends State<SavingsAllScreen> {
   }
 
   Widget _wishlistRow(BuildContext context, List<SavingsTarget> wishlist) {
-    return _WishlistRow(
-      count: wishlist.length,
-      onTap: () => showWishlistListDialog(
-        context,
-        items: c.wishlist,
-        onOpenLink: _openLink,
+    return _WishlistDropdown(
+      key: const ValueKey('wishlist-dropdown'),
+      items: wishlist.toList(),
+      onOpenLink: _openLink,
+    );
+  }
+
+  /// Search bar + menu urutkan (overlay, tampil di bawah tombol urutkan).
+  Widget _searchRow() {
+    return CompositedTransformTarget(
+      link: _sortLink,
+      child: OverlayPortal(
+        controller: _sortPortal,
+        overlayChildBuilder: (_) => _buildSortOverlay(),
+        child: SearchSortBar(
+          hintText: 'Cari target...',
+          onSearch: (v) => setState(() => _query = v),
+          onSort: _sortPortal.toggle,
+          height: 46,
+        ),
       ),
     );
   }
 
-  Widget _searchRow() {
-    return SearchSortBar(
-      hintText: 'Cari target...',
-      onSearch: (v) => setState(() => _query = v),
-      onSort: _openSort,
-      height: 46,
+  Widget _buildSortOverlay() {
+    return Stack(
+      children: [
+        // Tap di luar menu = tutup.
+        Positioned.fill(
+          child: GestureDetector(
+            behavior: HitTestBehavior.translucent,
+            onTap: _sortPortal.hide,
+          ),
+        ),
+        CompositedTransformFollower(
+          link: _sortLink,
+          targetAnchor: Alignment.bottomRight,
+          followerAnchor: Alignment.topRight,
+          offset: const Offset(0, 8),
+          showWhenUnlinked: false,
+          child: Align(
+            alignment: Alignment.topRight,
+            child: Material(
+              color: Colors.white,
+              elevation: 8,
+              shadowColor: const Color(0x33000000),
+              borderRadius: BorderRadius.circular(16),
+              child: Container(
+                width: 220,
+                padding: const EdgeInsets.all(6),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: AppColors.inputBorder),
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (final entry in _sortLabels.entries)
+                      _SortOption(
+                        label: entry.value,
+                        selected: _sort == entry.key,
+                        onTap: () {
+                          _sortPortal.hide();
+                          setState(() => _sort = entry.key);
+                        },
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Opsi menu urutkan: teks rata kiri, item terpilih berlatar hijau.
+class _SortOption extends StatelessWidget {
+  const _SortOption({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: selected ? AppColors.unreadBg : Colors.transparent,
+      borderRadius: BorderRadius.circular(10),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(10),
+        child: Container(
+          width: double.infinity,
+          alignment: Alignment.centerLeft,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
+              color: AppColors.textPrimary,
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -497,47 +566,102 @@ class _GoalRow extends StatelessWidget {
   }
 }
 
-class _WishlistRow extends StatelessWidget {
-  const _WishlistRow({required this.count, required this.onTap});
+/// Dropdown wishlist yang terbuka langsung di dalam daftar
+/// (sama seperti di halaman Tabungan), bukan dialog.
+class _WishlistDropdown extends StatefulWidget {
+  const _WishlistDropdown({
+    super.key,
+    required this.items,
+    required this.onOpenLink,
+  });
 
-  final int count;
-  final VoidCallback onTap;
+  final List<SavingsTarget> items;
+  final ValueChanged<SavingsTarget> onOpenLink;
+
+  @override
+  State<_WishlistDropdown> createState() => _WishlistDropdownState();
+}
+
+class _WishlistDropdownState extends State<_WishlistDropdown> {
+  // Tertutup saat pertama kali ditampilkan.
+  bool _isExpanded = false;
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Row(
-          children: [
-            const _IconBox(Icons.favorite_border),
-            const SizedBox(width: 12),
-            const Expanded(
-              child: Text(
-                'Wishlist',
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.textPrimary,
-                ),
+    return SizedBox(
+      width: double.infinity,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          InkWell(
+            onTap: () => setState(() => _isExpanded = !_isExpanded),
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Row(
+                children: [
+                  const _IconBox(Icons.favorite_border),
+                  const SizedBox(width: 12),
+                  const Expanded(
+                    child: Text(
+                      'Wishlist',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                  ),
+                  Text(
+                    '${widget.items.length}',
+                    style: const TextStyle(
+                      fontSize: 11,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Icon(
+                    _isExpanded
+                        ? Icons.keyboard_arrow_up_rounded
+                        : Icons.keyboard_arrow_down_rounded,
+                    size: 20,
+                    color: AppColors.textPrimary,
+                  ),
+                ],
               ),
             ),
-            Text(
-              '$count',
-              style: const TextStyle(
-                fontSize: 11,
-                color: AppColors.textSecondary,
-              ),
-            ),
-            const SizedBox(width: 6),
-            const Icon(
-              Icons.keyboard_arrow_down,
-              size: 20,
-              color: AppColors.textPrimary,
-            ),
-          ],
-        ),
+          ),
+          AnimatedSize(
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeInOut,
+            alignment: Alignment.topCenter,
+            child: _isExpanded
+                ? Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        for (var i = 0; i < widget.items.length; i++)
+                          Padding(
+                            padding: EdgeInsets.only(
+                              bottom: i == widget.items.length - 1 ? 0 : 8,
+                            ),
+                            child: SizedBox(
+                              width: double.infinity,
+                              child: SavingsWishlistItemCard(
+                                item: widget.items[i],
+                                onOpenLink: () =>
+                                    widget.onOpenLink(widget.items[i]),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  )
+                : const SizedBox.shrink(),
+          ),
+        ],
       ),
     );
   }

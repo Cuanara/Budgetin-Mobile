@@ -32,6 +32,9 @@ dev_dependencies:
   json_serializable: ^6.15.2
   flutter_launcher_icons: ^0.14.1
 
+flutter_localizations:
+  sdk: flutter
+
 flutter_launcher_icons:
   android: true
   ios: false
