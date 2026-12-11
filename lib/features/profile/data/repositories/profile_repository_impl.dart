@@ -1,4 +1,5 @@
 import 'package:dartz/dartz.dart' show Either, Unit, unit;
+
 import '../../../../core/errors/failure.dart';
 import '../../../../core/errors/guard.dart';
 import '../../domain/entities/user_profile.dart';
@@ -22,6 +23,22 @@ class ProfileRepositoryImpl implements ProfileRepository {
   ) {
     return guardCall(() async {
       await remote.updatePreference(preference, value);
+      return unit;
+    });
+  }
+
+  @override
+  Future<Either<Failure, Unit>> changePassword({
+    required String currentPassword,
+    required String newPassword,
+    required String passwordConfirmation,
+  }) {
+    return guardCall(() async {
+      await remote.changePassword(
+        currentPassword: currentPassword,
+        newPassword: newPassword,
+        passwordConfirmation: passwordConfirmation,
+      );
       return unit;
     });
   }

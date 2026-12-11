@@ -11,6 +11,12 @@ abstract class ProfileRemoteDataSource {
     NotificationPreference preference,
     bool value,
   );
+
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+    required String passwordConfirmation,
+  });
 }
 
 class ProfileRemoteDataSourceImpl implements ProfileRemoteDataSource {
@@ -18,7 +24,6 @@ class ProfileRemoteDataSourceImpl implements ProfileRemoteDataSource {
 
   final Dio _dio;
 
-  // Preferensi masih lokal karena belum ada endpoint backend-nya.
   final Map<NotificationPreference, bool> _localPreferences = {
     NotificationPreference.delayEnded: true,
     NotificationPreference.dayBefore: true,
@@ -36,6 +41,7 @@ class ProfileRemoteDataSourceImpl implements ProfileRemoteDataSource {
         user,
         ['joined_at', 'created_at', 'joinedAt', 'createdAt'],
       );
+
       final joinedAt = joinedValue == null
           ? null
           : DateTime.tryParse(joinedValue.toString());
@@ -68,20 +74,35 @@ class ProfileRemoteDataSourceImpl implements ProfileRemoteDataSource {
     NotificationPreference preference,
     bool value,
   ) async {
-    // Lokal saja sampai endpoint preferensi tersedia di backend.
+    // Preferensi masih lokal karena endpoint-nya belum tersedia.
     _localPreferences[preference] = value;
+  }
+
+  @override
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+    required String passwordConfirmation,
+  }) async {
+    try {
+      await _dio.put<dynamic>(
+        ApiEndpoint.changePassword,
+        data: {
+          'current_password': currentPassword,
+          'password': newPassword,
+          'password_confirmation': passwordConfirmation,
+        },
+      );
+    } on DioException catch (e) {
+      throw mapDioException(e);
+    }
   }
 
   Map<String, dynamic> _extractUserMap(dynamic responseData) {
     dynamic current = responseData;
 
-    // Mendukung bentuk respons seperti:
-    // { "data": { "id": ..., "name": ... } }
-    // { "data": { "user": { "id": ..., "name": ... } } }
     for (var i = 0; i < 3; i++) {
-      if (current is! Map) {
-        break;
-      }
+      if (current is! Map) break;
 
       final map = Map<String, dynamic>.from(current);
 

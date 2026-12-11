@@ -1,4 +1,5 @@
 import 'package:budgetin_mobile/core/theme/app_colors.dart';
+import 'package:budgetin_mobile/features/profile/domain/usecases/change_password_usecase.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:image_cropper/image_cropper.dart';
@@ -16,10 +17,17 @@ import '../../domain/usecases/get_profile_usecase.dart';
 import '../../domain/usecases/update_notification_preference_usecase.dart';
 
 class ProfileController extends GetxController {
-  ProfileController(this._getProfile, this._updatePreference);
+  ProfileController(
+    this._getProfile,
+    this._updatePreference,
+    this._changePassword,
+  );
 
   final GetProfileUseCase _getProfile;
   final UpdateNotificationPreferenceUseCase _updatePreference;
+  final ChangePasswordUseCase _changePassword;
+
+  final isChangingPassword = false.obs;
 
   final profile = Rxn<UserProfile>();
   final isLoading = true.obs;
@@ -193,6 +201,46 @@ class ProfileController extends GetxController {
       AppToast.success('Nama disimpan di perangkat ini');
     } catch (e) {
       AppToast.error('Gagal menyimpan nama: $e');
+    }
+  }
+
+  Future<String?> changePassword({
+    required String currentPassword,
+    required String newPassword,
+    required String passwordConfirmation,
+  }) async {
+    if (isChangingPassword.value) {
+      return 'Sedang memperbarui password.';
+    }
+
+    isChangingPassword.value = true;
+
+    try {
+      final result = await _changePassword(
+        ChangePasswordParams(
+          currentPassword: currentPassword,
+          newPassword: newPassword,
+          passwordConfirmation: passwordConfirmation,
+        ),
+      );
+
+      String? error;
+
+      result.fold(
+        (failure) {
+          error = failure.message;
+          debugPrint(
+            '❌ [Profile] gagal memperbarui password: ${failure.message}',
+          );
+        },
+        (_) {
+          debugPrint('✅ [Profile] password berhasil diperbarui');
+        },
+      );
+
+      return error;
+    } finally {
+      isChangingPassword.value = false;
     }
   }
 }
