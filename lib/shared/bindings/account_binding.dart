@@ -1,5 +1,6 @@
 import 'package:budgetin_mobile/core/network/dio_client.dart';
 import 'package:budgetin_mobile/features/notification/domain/usecases/delete_notification_usecase.dart';
+import 'package:budgetin_mobile/features/profile/domain/usecases/change_password_usecase.dart';
 import 'package:dio/dio.dart';
 import 'package:get/get.dart';
 
@@ -66,6 +67,10 @@ class AccountBinding extends Bindings {
       () => ProfileRepositoryImpl(Get.find<ProfileRemoteDataSource>()),
       fenix: true,
     );
+    Get.lazyPut<ChangePasswordUseCase>(
+      () => ChangePasswordUseCase(Get.find<ProfileRepository>()),
+      fenix: true,
+    );
     Get.lazyPut(
       () => GetProfileUseCase(Get.find<ProfileRepository>()),
       fenix: true,
@@ -74,10 +79,11 @@ class AccountBinding extends Bindings {
       () => UpdateNotificationPreferenceUseCase(Get.find<ProfileRepository>()),
       fenix: true,
     );
-    Get.lazyPut(
+    Get.lazyPut<ProfileController>(
       () => ProfileController(
         Get.find<GetProfileUseCase>(),
         Get.find<UpdateNotificationPreferenceUseCase>(),
+        Get.find<ChangePasswordUseCase>(),
       ),
       fenix: true,
     );

@@ -1,12 +1,14 @@
-import 'package:budgetin_mobile/shared/widgets/app_bottom_nav.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/formatter.dart';
+import '../../../../shared/widgets/app_bottom_nav.dart';
+import '../../../../shared/widgets/app_toast.dart';
 import '../../../../shared/widgets/brand_logo.dart';
 import '../../../../shared/widgets/v_gap.dart';
 import '../../../notification/presentation/widgets/notification_bell.dart';
+import '../controllers/profile_controller.dart';
 
 class ChangePasswordScreen extends StatefulWidget {
   const ChangePasswordScreen({super.key});
@@ -20,6 +22,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
   final _newPasswordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
 
+  late final ProfileController _profileController;
   late final String _email;
 
   bool _obscureCurrentPassword = true;
@@ -30,9 +33,28 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
   String? _newPasswordError;
   String? _confirmPasswordError;
 
+  String get _newPassword => _newPasswordController.text;
+
+  bool get _hasMinimumLength => _newPassword.length >= 8;
+
+  bool get _hasUpperAndLowerCase =>
+      RegExp(r'[A-Z]').hasMatch(_newPassword) &&
+      RegExp(r'[a-z]').hasMatch(_newPassword);
+
+  bool get _hasNumberOrSymbol =>
+      RegExp(r'\d').hasMatch(_newPassword) ||
+      RegExp(r'[^A-Za-z0-9]').hasMatch(_newPassword);
+
+  bool get _passwordMeetsRules =>
+      _hasMinimumLength &&
+      _hasUpperAndLowerCase &&
+      _hasNumberOrSymbol;
+
   @override
   void initState() {
     super.initState();
+
+    _profileController = Get.find<ProfileController>();
 
     final arguments = Get.arguments;
     if (arguments is Map && arguments['email'] != null) {
@@ -50,22 +72,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
     super.dispose();
   }
 
-  String get _newPassword => _newPasswordController.text;
-
-  bool get _hasMinimumLength => _newPassword.length >= 8;
-
-  bool get _hasUpperAndLowerCase =>
-      RegExp(r'[A-Z]').hasMatch(_newPassword) &&
-      RegExp(r'[a-z]').hasMatch(_newPassword);
-
-  bool get _hasNumberOrSymbol =>
-      RegExp(r'\d').hasMatch(_newPassword) ||
-      RegExp(r'[^A-Za-z0-9]').hasMatch(_newPassword);
-
-  bool get _passwordMeetsRules =>
-      _hasMinimumLength && _hasUpperAndLowerCase && _hasNumberOrSymbol;
-
-  void _onSave() {
+  Future<void> _onSave() async {
     final currentPassword = _currentPasswordController.text;
     final newPassword = _newPasswordController.text;
     final confirmation = _confirmPasswordController.text;
@@ -82,8 +89,8 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
       _confirmPasswordError = confirmation.isEmpty
           ? 'Masukkan konfirmasi password.'
           : confirmation != newPassword
-          ? 'Konfirmasi password tidak sama.'
-          : null;
+              ? 'Konfirmasi password tidak sama.'
+              : null;
     });
 
     if (_currentPasswordError != null ||
@@ -92,13 +99,27 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
       return;
     }
 
-    // Tombol ini belum terhubung ke API change-password.
-    Get.snackbar(
-      'Belum tersambung',
-      'Backend belum menyediakan endpoint untuk mengubah password dari halaman ini.',
-      snackPosition: SnackPosition.BOTTOM,
-      margin: const EdgeInsets.all(16),
-    );
+    try {
+      final error = await _profileController.changePassword(
+        currentPassword: currentPassword,
+        newPassword: newPassword,
+        passwordConfirmation: confirmation,
+      );
+
+      if (!mounted) return;
+
+      if (error != null) {
+        AppToast.error(error);
+        return;
+      }
+
+      // Pop halaman ubah password dan kembali ke halaman Profile.
+      Get.back<dynamic>(result: true);
+      AppToast.success('Password berhasil diperbarui');
+    } catch (_) {
+      if (!mounted) return;
+      AppToast.error('Gagal mengubah password. Silakan coba lagi.');
+    }
   }
 
   @override
@@ -106,14 +127,16 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
     final strengthLabel = _newPassword.isEmpty
         ? 'Belum diisi'
         : _passwordMeetsRules
-        ? 'Memenuhi'
-        : 'Belum memenuhi';
+            ? 'Memenuhi'
+            : 'Belum memenuhi';
 
     return Scaffold(
       bottomNavigationBar: AppBottomNav(
         currentIndex: -1,
         onTap: (index) {
-          if (index == 0) Get.back();
+          if (index == 0) {
+            Get.back<dynamic>();
+          }
         },
       ),
       body: Container(
@@ -121,7 +144,10 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [AppColors.mint, Colors.white],
+            colors: [
+              AppColors.mint,
+              Colors.white,
+            ],
             stops: [0, 0.48],
           ),
         ),
@@ -169,7 +195,6 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                   ),
                   const VGap(16),
 
-                  // Kartu form ubah password.
                   Container(
                     padding: const EdgeInsets.all(20),
                     decoration: _cardDecoration(),
@@ -194,7 +219,9 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                             ),
                             children: [
                               const TextSpan(
-                                text: 'Masukkan password saat ini untuk memverifikasi akun ',
+                                text:
+                                    'Masukkan password saat ini untuk '
+                                    'memverifikasi akun ',
                               ),
                               TextSpan(
                                 text: _email.isEmpty ? 'ini' : _email,
@@ -204,7 +231,8 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                                 ),
                               ),
                               const TextSpan(
-                                text: ' sebelum membuat password baru.',
+                                text:
+                                    ' sebelum membuat password baru.',
                               ),
                             ],
                           ),
@@ -219,6 +247,14 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                           controller: _currentPasswordController,
                           obscureText: _obscureCurrentPassword,
                           errorText: _currentPasswordError,
+                          onChanged: (value) {
+                            if (value.isNotEmpty &&
+                                _currentPasswordError != null) {
+                              setState(() {
+                                _currentPasswordError = null;
+                              });
+                            }
+                          },
                           onToggleVisibility: () {
                             setState(() {
                               _obscureCurrentPassword =
@@ -234,7 +270,11 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                           controller: _newPasswordController,
                           obscureText: _obscureNewPassword,
                           errorText: _newPasswordError,
-                          onChanged: (_) => setState(() {}),
+                          onChanged: (_) {
+                            setState(() {
+                              _newPasswordError = null;
+                            });
+                          },
                           onToggleVisibility: () {
                             setState(() {
                               _obscureNewPassword = !_obscureNewPassword;
@@ -286,6 +326,13 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                           controller: _confirmPasswordController,
                           obscureText: _obscureConfirmPassword,
                           errorText: _confirmPasswordError,
+                          onChanged: (_) {
+                            if (_confirmPasswordError != null) {
+                              setState(() {
+                                _confirmPasswordError = null;
+                              });
+                            }
+                          },
                           onToggleVisibility: () {
                             setState(() {
                               _obscureConfirmPassword =
@@ -301,7 +348,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                           children: [
                             Expanded(
                               child: OutlinedButton(
-                                onPressed: () => Get.back(),
+                                onPressed: () => Get.back<dynamic>(),
                                 style: OutlinedButton.styleFrom(
                                   foregroundColor: AppColors.textPrimary,
                                   side: const BorderSide(
@@ -318,22 +365,41 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                             const SizedBox(width: 10),
                             Expanded(
                               flex: 2,
-                              child: ElevatedButton(
-                                onPressed: _onSave,
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: AppColors.primary,
-                                  foregroundColor: Colors.white,
-                                  elevation: 0,
-                                  shape: const StadiumBorder(),
-                                  padding: const EdgeInsets.symmetric(
-                                    vertical: 13,
+                              child: Obx(() {
+                                final isSaving = _profileController
+                                    .isChangingPassword.value;
+
+                                return ElevatedButton(
+                                  onPressed: isSaving ? null : _onSave,
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: AppColors.primary,
+                                    foregroundColor: Colors.white,
+                                    disabledBackgroundColor:
+                                        AppColors.primary,
+                                    disabledForegroundColor: Colors.white,
+                                    elevation: 0,
+                                    shape: const StadiumBorder(),
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 13,
+                                    ),
                                   ),
-                                ),
-                                child: const Text(
-                                  'Simpan Password',
-                                  style: TextStyle(fontWeight: FontWeight.w700),
-                                ),
-                              ),
+                                  child: isSaving
+                                      ? const SizedBox(
+                                          width: 18,
+                                          height: 18,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                            color: Colors.white,
+                                          ),
+                                        )
+                                      : const Text(
+                                          'Simpan Password',
+                                          style: TextStyle(
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                );
+                              }),
                             ),
                           ],
                         ),
@@ -341,8 +407,6 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                     ),
                   ),
                   const VGap(16),
-
-                  // Kartu tips keamanan sesuai desain Figma.
                   const _SecurityTipsCard(),
                 ],
               ),
@@ -450,7 +514,10 @@ class _PasswordField extends StatelessWidget {
 }
 
 class _PasswordRule extends StatelessWidget {
-  const _PasswordRule({required this.text, required this.isMet});
+  const _PasswordRule({
+    required this.text,
+    required this.isMet,
+  });
 
   final String text;
   final bool isMet;
@@ -481,7 +548,7 @@ class _PasswordRule extends StatelessWidget {
 }
 
 class _SecurityTipsCard extends StatelessWidget {
-  const _SecurityTipsCard({super.key});
+  const _SecurityTipsCard();
 
   @override
   Widget build(BuildContext context) {
@@ -547,17 +614,20 @@ class _SecurityTipsCard extends StatelessWidget {
           const SizedBox(height: 16),
           const _SecurityTipItem(
             icon: Icons.check_circle_outline,
-            text: 'Hindari memakai tanggal lahir, nama, atau kata yang mudah ditebak.',
+            text:
+                'Hindari memakai tanggal lahir, nama, atau kata yang mudah ditebak.',
           ),
           const SizedBox(height: 12),
           const _SecurityTipItem(
             icon: Icons.check_circle_outline,
-            text: 'Gunakan password berbeda dari akun email atau media sosial lainnya.',
+            text:
+                'Gunakan password berbeda dari akun email atau media sosial lainnya.',
           ),
           const SizedBox(height: 12),
           const _SecurityTipItem(
             icon: Icons.devices_outlined,
-            text: 'Anda tetap masuk di perangkat ini setelah password berhasil diperbarui.',
+            text:
+                'Anda tetap masuk di perangkat ini setelah password berhasil diperbarui.',
           ),
         ],
       ),
@@ -566,7 +636,10 @@ class _SecurityTipsCard extends StatelessWidget {
 }
 
 class _SecurityTipItem extends StatelessWidget {
-  const _SecurityTipItem({required this.icon, required this.text});
+  const _SecurityTipItem({
+    required this.icon,
+    required this.text,
+  });
 
   final IconData icon;
   final String text;
@@ -578,7 +651,11 @@ class _SecurityTipItem extends StatelessWidget {
       children: [
         Padding(
           padding: const EdgeInsets.only(top: 2),
-          child: Icon(icon, color: AppColors.primary, size: 18),
+          child: Icon(
+            icon,
+            color: AppColors.primary,
+            size: 18,
+          ),
         ),
         const SizedBox(width: 9),
         Expanded(
