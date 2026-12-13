@@ -239,7 +239,7 @@ class DashboardRemoteDataSourceImpl implements DashboardRemoteDataSource {
           'category_id': input.categoryId,
           'wallet_id': input.walletId,
           if (savingPlanId != null && savingPlanId.isNotEmpty)
-            'saving_plan_id': savingPlanId,
+  'savings_goal_id': savingPlanId,
           'type': input.kind == TransactionKind.income ? 'income' : 'expense',
           'amount': input.amount,
           'transaction_date': Formatter.ymd(input.date),

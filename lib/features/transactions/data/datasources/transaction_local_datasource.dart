@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../core/utils/formatter.dart';
+import '../../domain/entities/transaction_form_options.dart';
 import '../../domain/entities/transaction_input.dart';
 import '../models/recent_transaction_model.dart';
 import 'transaction_remote_datasource.dart';
@@ -137,6 +138,30 @@ class TransactionLocalDataSource implements TransactionRemoteDataSource {
     final items = _read().where((e) => e.id != id).toList();
     await _write(items);
     debugPrint('✅ [LOCAL] delete: $id (sisa: ${items.length})');
+  }
+
+  /// Data pilihan form untuk mode lokal (tidak memanggil API).
+  @override
+  Future<TransactionFormOptions> getFormOptions() async {
+    return const TransactionFormOptions(
+      wallets: [
+        FormOption(id: 'wallet-budget', name: 'Budget Bulanan'),
+        FormOption(id: 'wallet-tabungan', name: 'Tabungan'),
+      ],
+      savingsGoals: [
+        FormOption(id: 'goal-darurat', name: 'Dana Darurat'),
+        FormOption(id: 'goal-liburan', name: 'Liburan'),
+        FormOption(id: 'goal-pendidikan', name: 'Pendidikan'),
+        FormOption(id: 'goal-investasi', name: 'Investasi'),
+        FormOption(id: 'goal-lainnya', name: 'Lainnya'),
+      ],
+      incomeCategories: [
+        FormOption(id: 'cat-pemasukan', name: 'Pemasukan'),
+      ],
+      expenseCategories: [
+        FormOption(id: 'cat-pengeluaran', name: 'Pengeluaran'),
+      ],
+    );
   }
 
   Future<void> reset() async => prefs.remove(_key);

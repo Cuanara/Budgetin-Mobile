@@ -1,10 +1,12 @@
 import 'dart:convert';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/material.dart';
 
 import '../../../../core/config/api_endpoint.dart';
 import '../../../../core/network/dio_error_mapper.dart';
 import '../../../../core/utils/formatter.dart';
+import '../../domain/entities/transaction_form_options.dart';
 import '../../domain/entities/transaction_input.dart';
 import '../models/recent_transaction_model.dart';
 
@@ -16,12 +18,19 @@ abstract class TransactionRemoteDataSource {
   Future<void> create(TransactionInput input);
 
   Future<void> delete(String id);
+
+  /// Wallet + tujuan tabungan + kategori untuk form tambah transaksi.
+  Future<TransactionFormOptions> getFormOptions();
 }
 
 class TransactionRemoteDataSourceImpl implements TransactionRemoteDataSource {
   TransactionRemoteDataSourceImpl(this.dio);
 
   final Dio dio;
+
+  // Dipakai langsung di sini. Kalau mau, pindahkan ke ApiEndpoint.
+  static const _walletsPath = '/wallets';
+  static const _categoriesPath = '/categories';
 
   /// GET /api/transactions?per_page=...
   @override
@@ -55,7 +64,13 @@ class TransactionRemoteDataSourceImpl implements TransactionRemoteDataSource {
   @override
   Future<void> create(TransactionInput input) async {
     try {
-      await dio.post(ApiEndpoint.transactions, data: _toBody(input));
+      final body = _toBody(input);
+
+      debugPrint('📦 [Transaction] Request Body: $body');
+      debugPrint('🔍 category_id: ${body['category_id']}');
+      debugPrint('🔍 wallet_id: ${body['wallet_id']}');
+
+      await dio.post(ApiEndpoint.transactions, data: body);
     } on DioException catch (e) {
       throw mapDioException(e);
     }
@@ -71,6 +86,42 @@ class TransactionRemoteDataSourceImpl implements TransactionRemoteDataSource {
     }
   }
 
+  /// GET /api/wallets, GET /api/categories, GET /api/savings-goals
+  /// dipanggil bersamaan.
+  @override
+  Future<TransactionFormOptions> getFormOptions() async {
+    try {
+      final responses = await Future.wait([
+        dio.get<dynamic>(_walletsPath),
+        dio.get<dynamic>(_categoriesPath),
+        dio.get<dynamic>(ApiEndpoint.savingsGoals),
+      ]);
+
+      final wallets = _toOptions(_extractRows(responses[0].data, label: 'wallet'));
+      final goals = _toOptions(
+        _extractRows(responses[2].data, label: 'tabungan'),
+      );
+
+      final categories = _extractRows(
+        responses[1].data,
+        label: 'kategori',
+      ).map(_toStringMap).toList();
+
+      List<FormOption> byType(String type) => _toOptions(
+            categories.where((c) => c['type']?.toString() == type).toList(),
+          );
+
+      return TransactionFormOptions(
+        wallets: wallets,
+        savingsGoals: goals,
+        incomeCategories: byType('income'),
+        expenseCategories: byType('expense'),
+      );
+    } on DioException catch (e) {
+      throw mapDioException(e);
+    }
+  }
+
   Map<String, dynamic> _toBody(TransactionInput input) {
     final note = input.note?.trim();
     final savingPlanId = input.savingsGoalId?.trim();
@@ -79,7 +130,7 @@ class TransactionRemoteDataSourceImpl implements TransactionRemoteDataSource {
       'category_id': input.categoryId.trim(),
       'wallet_id': input.walletId.trim(),
       if (savingPlanId != null && savingPlanId.isNotEmpty)
-        'saving_plan_id': savingPlanId,
+        'savings_goal_id': savingPlanId,
       'type': input.kind == TransactionKind.income ? 'income' : 'expense',
       'amount': input.amount,
       'transaction_date': Formatter.ymd(input.date),
@@ -88,7 +139,18 @@ class TransactionRemoteDataSourceImpl implements TransactionRemoteDataSource {
     };
   }
 
-  List<dynamic> _extractRows(dynamic response) {
+  List<FormOption> _toOptions(List<dynamic> rows) {
+    return [
+      for (final row in rows)
+        if (row is Map && row['id'] != null)
+          FormOption(
+            id: row['id'].toString(),
+            name: row['name']?.toString() ?? '-',
+          ),
+    ];
+  }
+
+  List<dynamic> _extractRows(dynamic response, {String label = 'transaksi'}) {
     var value = _decodeIfString(response);
 
     // Format umum API: {"data": [...]}
@@ -106,7 +168,7 @@ class TransactionRemoteDataSourceImpl implements TransactionRemoteDataSource {
     }
 
     throw FormatException(
-      'Respons GET transaksi bukan daftar JSON. '
+      'Respons GET $label bukan daftar JSON. '
       'Tipe data: ${value.runtimeType}',
     );
   }

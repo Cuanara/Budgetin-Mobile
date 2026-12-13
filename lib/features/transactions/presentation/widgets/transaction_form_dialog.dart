@@ -309,7 +309,7 @@ class _TransactionFormDialogState extends State<TransactionFormDialog> {
                       prefix: const Padding(
                         padding: EdgeInsets.only(right: 8),
                         child: Text(
-                          'Rp.',
+                          'Rp',
                           style: TextStyle(
                             fontSize: 13,
                             color: AppColors.textSecondary,

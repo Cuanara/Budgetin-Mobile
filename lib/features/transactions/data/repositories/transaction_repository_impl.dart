@@ -3,6 +3,7 @@ import 'package:dartz/dartz.dart' show Either, Unit, unit;
 import '../../../../core/errors/failure.dart';
 import '../../../../core/errors/guard.dart';
 import '../../domain/entities/recent_transaction.dart';
+import '../../domain/entities/transaction_form_options.dart';
 import '../../domain/entities/transaction_input.dart';
 import '../../domain/repositories/transaction_repository.dart';
 import '../datasources/transaction_remote_datasource.dart';
@@ -26,5 +27,10 @@ class TransactionRepositoryImpl implements TransactionRepository {
       await remote.create(input);
       return unit;
     });
+  }
+
+  @override
+  Future<Either<Failure, TransactionFormOptions>> getFormOptions() {
+    return guardCall(() => remote.getFormOptions());
   }
 }
