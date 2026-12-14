@@ -203,6 +203,7 @@ class ProfileScreen extends GetView<ProfileController> {
               );
             }
 
+            final profilePhoto = p.photoUrl?.trim();
             final googleProfile = GoogleAuthService.currentProfile;
 
             final googleName = googleProfile?.name?.trim();
@@ -213,9 +214,11 @@ class ProfileScreen extends GetView<ProfileController> {
                 : p.name;
 
             final displayPhotoUrl =
-                googlePhoto != null && googlePhoto.isNotEmpty
-                ? googlePhoto
-                : p.photoUrl;
+                profilePhoto != null && profilePhoto.isNotEmpty
+                ? profilePhoto
+                : (googlePhoto != null && googlePhoto.isNotEmpty
+                      ? googlePhoto
+                      : null);
 
             return Align(
               alignment: Alignment.topCenter,
