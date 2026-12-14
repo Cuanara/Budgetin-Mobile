@@ -11,7 +11,6 @@ import '../../../../core/utils/formatter.dart';
 import '../../../../shared/widgets/app_bottom_nav.dart';
 import '../../../../shared/widgets/primary_button.dart';
 import '../../../../shared/widgets/v_gap.dart';
-import '../../../transactions/domain/entities/transaction_input.dart';
 import '../../../transactions/presentation/controllers/transaction_controller.dart';
 import '../../../transactions/presentation/widgets/recent_transactions_section.dart';
 import '../../../transactions/presentation/widgets/transaction_form_dialog.dart';
@@ -30,23 +29,37 @@ class DashboardScreen extends GetView<DashboardController> {
   TransactionController get _tx => Get.find<TransactionController>();
 
   Future<void> _openTransactionForm(BuildContext context) async {
+    if (_tx.isFormLoading.value) return; // abaikan tap ganda
+
+    // Wallet, tujuan tabungan, dan kategori diambil dari API.
+    final res = await _tx.loadFormOptions();
+    final options = res.options;
+    if (options == null) {
+      AppToast.error(res.error ?? 'Gagal memuat data form transaksi.');
+      return;
+    }
+
+    final incomeCategoryId = options.incomeCategoryId;
+    final expenseCategoryId = options.expenseCategoryId;
+
+    if (options.wallets.isEmpty) {
+      AppToast.error('Belum ada wallet. Buat wallet terlebih dahulu.');
+      return;
+    }
+    if (incomeCategoryId == null || expenseCategoryId == null) {
+      AppToast.error('Kategori transaksi belum tersedia.');
+      return;
+    }
+
+    if (!context.mounted) return;
+
     final result = await showTransactionFormDialog(
       context,
-      // TODO: WAJIB diganti dengan UUID asli dari database/API saat fetching.
-      wallets: const [
-        FormOption(id: 'wallet-budget', name: 'Budget Bulanan'),
-        FormOption(id: 'wallet-tabungan', name: 'Tabungan'),
-      ],
-      savingsGoals: const [
-        FormOption(id: 'goal-darurat', name: 'Dana Darurat'),
-        FormOption(id: 'goal-liburan', name: 'Liburan'),
-        FormOption(id: 'goal-pendidikan', name: 'Pendidikan'),
-        FormOption(id: 'goal-investasi', name: 'Investasi'),
-        FormOption(id: 'goal-lainnya', name: 'Lainnya'),
-      ],
-      incomeCategoryId: 'cat-pemasukan',
-      budgetExpenseCategoryId: 'cat-pengeluaran',
-      savingsExpenseCategoryId: 'cat-tabungan',
+      wallets: options.wallets,
+      savingsGoals: options.savingsGoals,
+      incomeCategoryId: incomeCategoryId,
+      budgetExpenseCategoryId: expenseCategoryId,
+      savingsExpenseCategoryId: expenseCategoryId,
     );
     if (result == null) return; // ditutup tanpa simpan
 
@@ -202,7 +215,7 @@ class DashboardScreen extends GetView<DashboardController> {
                                 isLoading: _tx.isRecentLoading.value,
                                 errorMessage: _tx.recentError.value,
                                 onRetry: _tx.loadRecent,
-                               onSeeAll: () => Get.toNamed(AppRoutes.history),
+                                onSeeAll: () => Get.toNamed(AppRoutes.history),
                               ),
                             ),
                           ],
