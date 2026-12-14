@@ -41,15 +41,21 @@ class AccountMenuButton extends StatelessWidget {
     return '';
   }
 
-  String? _displayPhoto(String? fallback) {
-    final googlePhoto = GoogleAuthService.currentProfile?.photoUrl?.trim();
+  String? _displayPhoto(String? profilePhoto) {
+  final appPhoto = profilePhoto?.trim();
 
-    if (googlePhoto != null && googlePhoto.isNotEmpty) {
-      return googlePhoto;
-    }
-
-    return fallback;
+  if (appPhoto != null && appPhoto.isNotEmpty) {
+    return appPhoto;
   }
+
+  final googlePhoto = GoogleAuthService.currentProfile?.photoUrl?.trim();
+
+  if (googlePhoto != null && googlePhoto.isNotEmpty) {
+    return googlePhoto;
+  }
+
+  return null;
+}
 
   String _displayInitial(String name, String? fallback) {
     final trimmedName = name.trim();
