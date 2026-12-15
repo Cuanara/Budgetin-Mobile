@@ -1,7 +1,7 @@
+import 'package:budgetin_mobile/features/budget/presentation/controllers/budget_rollover_controller.dart';
 import 'package:get/get.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
-import '../../data/datasources/budget_local_datasource.dart';
+import '../../../../core/network/dio_client.dart';
 import '../../data/datasources/budget_remote_datasource.dart';
 import '../../data/repositories/budget_repository_impl.dart';
 import '../../domain/repositories/budget_repository.dart';
@@ -14,29 +14,42 @@ import '../controllers/budget_controller.dart';
 class BudgetBinding extends Bindings {
   @override
   void dependencies() {
-    // Slicing: data lokal. Saat fetching, ganti ke BudgetRemoteDataSourceImpl.
     Get.lazyPut<BudgetRemoteDataSource>(
-      () => BudgetLocalDataSource(Get.find<SharedPreferences>()),
+      () => BudgetRemoteDataSourceImpl(Get.find<DioClient>().dio),
       fenix: true,
     );
+
     Get.lazyPut<BudgetRepository>(
       () => BudgetRepositoryImpl(Get.find<BudgetRemoteDataSource>()),
       fenix: true,
     );
-    Get.lazyPut(() => GetBudgetUseCase(Get.find<BudgetRepository>()), fenix: true);
-    Get.lazyPut(
+
+    Get.lazyPut<GetBudgetUseCase>(
+      () => GetBudgetUseCase(Get.find<BudgetRepository>()),
+      fenix: true,
+    );
+
+    Get.lazyPut<UpdateIncomeUseCase>(
       () => UpdateIncomeUseCase(Get.find<BudgetRepository>()),
       fenix: true,
     );
-    Get.lazyPut(
+
+    Get.lazyPut<AddBudgetCategoryUseCase>(
       () => AddBudgetCategoryUseCase(Get.find<BudgetRepository>()),
       fenix: true,
     );
-    Get.lazyPut(
+
+    Get.lazyPut<DeleteBudgetCategoryUseCase>(
       () => DeleteBudgetCategoryUseCase(Get.find<BudgetRepository>()),
       fenix: true,
     );
-    Get.lazyPut(
+
+    Get.lazyPut<BudgetRolloverController>(
+      () => BudgetRolloverController(Get.find<BudgetRepository>()),
+      fenix: true,
+    );
+
+    Get.lazyPut<BudgetController>(
       () => BudgetController(
         Get.find<GetBudgetUseCase>(),
         Get.find<UpdateIncomeUseCase>(),

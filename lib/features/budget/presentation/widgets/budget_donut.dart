@@ -3,7 +3,6 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
-import 'package:flutter/foundation.dart';
 
 /// Warna segmen/legend berdasarkan urutan kategori.
 Color budgetColorAt(int index) =>
@@ -20,14 +19,30 @@ class DonutSegment {
   final String label;
   final int percent;
 
-  /// Teks nominal, misal "Rp 1.200.000".
+  /// Teks nominal, misalnya "Rp 1.200.000".
   final String amount;
   final Color color;
 }
 
-Offset _lastTap = Offset.zero;
+String formatBudgetDonutValue(int amount) {
+  if (amount >= 1000000) {
+    return 'Rp ${_compactDonutNumber(amount / 1000000)} jt';
+  }
 
-class BudgetDonut extends StatelessWidget {
+  if (amount >= 1000) {
+    return 'Rp ${_compactDonutNumber(amount / 1000)} rb';
+  }
+
+  return 'Rp $amount';
+}
+
+String _compactDonutNumber(double value) {
+  final fixed = value.toStringAsFixed(2);
+  final trimmed = fixed.replaceFirst(RegExp(r'\.?0+$'), '');
+  return trimmed.replaceAll('.', ',');
+}
+
+class BudgetDonut extends StatefulWidget {
   const BudgetDonut({
     super.key,
     required this.segments,
@@ -36,7 +51,6 @@ class BudgetDonut extends StatelessWidget {
     this.selectedIndex,
     this.onSelect,
     this.size = 170,
-    
   });
 
   final List<DonutSegment> segments;
@@ -44,85 +58,230 @@ class BudgetDonut extends StatelessWidget {
   final String centerValue;
   final int? selectedIndex;
 
-  /// Dipanggil dengan index segmen yang di-klik, atau null kalau klik di luar cincin.
+  /// Dipanggil dengan index segmen yang diketuk, atau null saat ditutup.
   final ValueChanged<int?>? onSelect;
+
   final double size;
 
-  double get _stroke => size * 0.17;
+  @override
+  State<BudgetDonut> createState() => _BudgetDonutState();
+}
 
-  /// Cari segmen dari posisi sentuh. Area dibuat longgar supaya mudah kena jari.
-  /// Null kalau menyentuh lubang tengah atau jauh di luar cincin.
-  int? _hitTest(Offset p) {
-    final c = Offset(size / 2, size / 2);
-    final dx = p.dx - c.dx;
-    final dy = p.dy - c.dy;
-    final dist = math.sqrt(dx * dx + dy * dy);
+class _BudgetDonutState extends State<BudgetDonut> {
+  OverlayEntry? _tooltipEntry;
+  int? _tooltipIndex;
 
-    final outer = size / 2;
-    final inner = outer - _stroke - 20; // toleransi ke arah dalam
-    if (dist < inner || dist > outer + 12) return null;
+  // Dikembalikan ke ketebalan donut awal.
+  double get _stroke => widget.size * 0.17;
 
-    // 0 = jam 12, searah jarum jam
+  int? get _paintSelectedIndex => _tooltipIndex ?? widget.selectedIndex;
+
+  /// Mencari segmen berdasarkan posisi yang diketuk.
+  /// Null jika yang diketuk lubang tengah atau bagian luar donut.
+  int? _hitTest(Offset position) {
+    final center = Offset(widget.size / 2, widget.size / 2);
+    final dx = position.dx - center.dx;
+    final dy = position.dy - center.dy;
+    final distance = math.sqrt(dx * dx + dy * dy);
+
+    final outer = widget.size / 2;
+    final inner = outer - _stroke - 20;
+
+    if (distance < inner || distance > outer + 12) return null;
+
+    // Awal sudut dari jam 12, bergerak searah jarum jam.
     var angle = math.atan2(dy, dx) + math.pi / 2;
     if (angle < 0) angle += 2 * math.pi;
-    final pct = angle / (2 * math.pi) * 100;
 
-    var acc = 0.0;
-    for (var i = 0; i < segments.length; i++) {
-      acc += segments[i].percent;
-      if (pct < acc) return i;
+    final tappedPercent = angle / (2 * math.pi) * 100;
+    var accumulatedPercent = 0.0;
+
+    for (var i = 0; i < widget.segments.length; i++) {
+      accumulatedPercent += widget.segments[i].percent;
+
+      if (tappedPercent < accumulatedPercent) {
+        return i;
+      }
     }
+
     return null;
+  }
+
+  void _handleTap(TapUpDetails details) {
+    final index = _hitTest(details.localPosition);
+
+    if (index == null) {
+      _dismissTooltip();
+      return;
+    }
+
+    // Ketuk segmen yang sama lagi untuk menutup popup.
+    if (_tooltipIndex == index) {
+      _dismissTooltip();
+      return;
+    }
+
+    _showTooltip(index: index, globalPosition: details.globalPosition);
+
+    widget.onSelect?.call(index);
+  }
+
+  void _showTooltip({required int index, required Offset globalPosition}) {
+    final overlay = Overlay.of(context, rootOverlay: true);
+    final renderObject = overlay.context.findRenderObject();
+
+    if (renderObject is! RenderBox) return;
+
+    final overlaySize = renderObject.size;
+
+    if (overlaySize.width < 80 || overlaySize.height < 110) return;
+
+    const popupHeight = 84.0;
+    final popupWidth = math.min(224.0, overlaySize.width - 24).toDouble();
+
+    final tapPosition = renderObject.globalToLocal(globalPosition);
+
+    final maxLeft = math
+        .max(12.0, overlaySize.width - popupWidth - 12)
+        .toDouble();
+
+    final left = (tapPosition.dx - popupWidth / 2)
+        .clamp(12.0, maxLeft)
+        .toDouble();
+
+    final canShowAbove = tapPosition.dy - popupHeight - 14 >= 12;
+
+    final desiredTop = canShowAbove
+        ? tapPosition.dy - popupHeight - 14
+        : tapPosition.dy + 14;
+
+    final maxTop = math
+        .max(12.0, overlaySize.height - popupHeight - 12)
+        .toDouble();
+
+    final top = desiredTop.clamp(12.0, maxTop).toDouble();
+
+    const arrowMin = 22.0;
+    final arrowMax = math.max(arrowMin, popupWidth - 22).toDouble();
+
+    final arrowX = (tapPosition.dx - left).clamp(arrowMin, arrowMax).toDouble();
+
+    final segment = widget.segments[index];
+
+    _removeTooltipEntry();
+    _tooltipIndex = index;
+
+    _tooltipEntry = OverlayEntry(
+      builder: (_) {
+        return Stack(
+          children: [
+            // Ketuk di luar popup untuk menutupnya.
+            Positioned.fill(
+              child: GestureDetector(
+                behavior: HitTestBehavior.translucent,
+                onTap: _dismissTooltip,
+                child: const SizedBox.expand(),
+              ),
+            ),
+            Positioned(
+              left: left,
+              top: top,
+              width: popupWidth,
+              height: popupHeight,
+              child: TweenAnimationBuilder<double>(
+                tween: Tween<double>(begin: 0, end: 1),
+                duration: const Duration(milliseconds: 160),
+                curve: Curves.easeOutCubic,
+                builder: (context, value, child) {
+                  return Opacity(
+                    opacity: value,
+                    child: Transform.scale(
+                      scale: 0.96 + (0.04 * value),
+                      child: child,
+                    ),
+                  );
+                },
+                child: _DonutTooltip(
+                  segment: segment,
+                  onTap: _dismissTooltip,
+                  arrowOnTop: !canShowAbove,
+                  arrowX: arrowX,
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+
+    overlay.insert(_tooltipEntry!);
+
+    if (mounted) setState(() {});
+  }
+
+  void _dismissTooltip() {
+    _removeTooltipEntry();
+
+    if (mounted) {
+      setState(() => _tooltipIndex = null);
+    } else {
+      _tooltipIndex = null;
+    }
+
+    widget.onSelect?.call(null);
+  }
+
+  void _removeTooltipEntry() {
+    final entry = _tooltipEntry;
+    _tooltipEntry = null;
+
+    if (entry != null) {
+      entry.remove();
+      entry.dispose();
+    }
+  }
+
+  @override
+  void dispose() {
+    _removeTooltipEntry();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final sel = (selectedIndex != null && selectedIndex! < segments.length)
-        ? segments[selectedIndex!]
+    final selected = _paintSelectedIndex;
+
+    final validSelectedIndex =
+        selected != null && selected >= 0 && selected < widget.segments.length
+        ? selected
         : null;
 
     return SizedBox(
-      width: size,
-      height: size,
-            child: GestureDetector(
+      width: widget.size,
+      height: widget.size,
+      child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTapDown: (d) => _lastTap = d.localPosition,
-        onTap: () {
-          final hit = _hitTest(_lastTap);
-          debugPrint('🍩 donut tap: segmen = $hit');
-          onSelect?.call(hit == selectedIndex ? null : hit);
-        },
+        onTapUp: _handleTap,
         child: Stack(
           alignment: Alignment.center,
           children: [
             CustomPaint(
-              size: Size.square(size),
+              size: Size.square(widget.size),
               painter: _DonutPainter(
-                segments: segments,
+                segments: widget.segments,
                 stroke: _stroke,
-                selectedIndex: selectedIndex,
+                selectedIndex: validSelectedIndex,
               ),
             ),
+
+            // Teks tengah tetap menampilkan total.
             IgnorePointer(
               child: SizedBox(
-                width: size - _stroke * 2 - 16,
-                child: AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 180),
-                  child: sel == null
-                      ? _CenterText(
-                          key: const ValueKey('total'),
-                          label: centerLabel,
-                          value: centerValue,
-                          valueSize: 20,
-                        )
-                      : _CenterText(
-                          key: ValueKey('seg-$selectedIndex'),
-                          label: sel.label,
-                          value: '${sel.percent}%',
-                          caption: sel.amount,
-                          valueSize: 24,
-                          valueColor: sel.color,
-                        ),
+                width: widget.size - _stroke * 2 - 16,
+                child: _CenterText(
+                  label: widget.centerLabel,
+                  value: widget.centerValue,
+                  valueSize: 20,
                 ),
               ),
             ),
@@ -135,24 +294,20 @@ class BudgetDonut extends StatelessWidget {
 
 class _CenterText extends StatelessWidget {
   const _CenterText({
-    super.key,
     required this.label,
     required this.value,
     required this.valueSize,
-    this.caption,
-    this.valueColor,
   });
 
   final String label;
   final String value;
-  final String? caption;
   final double valueSize;
-  final Color? valueColor;
 
   @override
   Widget build(BuildContext context) {
     return Column(
       mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
           label,
@@ -161,29 +316,218 @@ class _CenterText extends StatelessWidget {
           textAlign: TextAlign.center,
           style: const TextStyle(fontSize: 10, color: AppColors.textSecondary),
         ),
-        Text(
-          value,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontSize: valueSize,
-            fontWeight: FontWeight.w800,
-            color: valueColor ?? AppColors.textPrimary,
-          ),
-        ),
-        if (caption != null)
-          Text(
-            caption!,
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            value,
             maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontSize: 10,
-              fontWeight: FontWeight.w600,
+            softWrap: false,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: valueSize,
+              fontWeight: FontWeight.w800,
               color: AppColors.textPrimary,
             ),
           ),
+        ),
       ],
     );
+  }
+}
+
+class _DonutTooltip extends StatelessWidget {
+  const _DonutTooltip({
+    required this.segment,
+    required this.onTap,
+    required this.arrowOnTop,
+    required this.arrowX,
+  });
+
+  final DonutSegment segment;
+  final VoidCallback onTap;
+  final bool arrowOnTop;
+  final double arrowX;
+
+  @override
+  Widget build(BuildContext context) {
+    final borderRadius = BorderRadius.circular(14);
+
+    return CustomPaint(
+      painter: _DonutTooltipPainter(arrowOnTop: arrowOnTop, arrowX: arrowX),
+      child: Padding(
+        padding: EdgeInsets.only(
+          top: arrowOnTop ? 8 : 0,
+          bottom: arrowOnTop ? 0 : 8,
+        ),
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: borderRadius,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        width: 9,
+                        height: 9,
+                        decoration: BoxDecoration(
+                          color: segment.color,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                      const SizedBox(width: 7),
+                      Expanded(
+                        child: Text(
+                          segment.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.textPrimary,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: segment.color.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Text(
+                          '${segment.percent}%',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                            color: segment.color,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 5),
+                  Row(
+                    children: [
+                      const Text(
+                        'Jatah budget',
+                        style: TextStyle(
+                          fontSize: 10,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                      const Spacer(),
+                      Flexible(
+                        child: Text(
+                          segment.amount,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.right,
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.textPrimary,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DonutTooltipPainter extends CustomPainter {
+  const _DonutTooltipPainter({required this.arrowOnTop, required this.arrowX});
+
+  final bool arrowOnTop;
+  final double arrowX;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const radius = 14.0;
+    const arrowHeight = 8.0;
+    const arrowHalfWidth = 9.0;
+
+    const left = 0.5;
+    final right = size.width - 0.5;
+
+    final bodyTop = arrowOnTop ? arrowHeight : 0.5;
+    final bodyBottom = arrowOnTop
+        ? size.height - 0.5
+        : size.height - arrowHeight;
+
+    final safeArrowX = arrowX
+        .clamp(radius + arrowHalfWidth, size.width - radius - arrowHalfWidth)
+        .toDouble();
+
+    final path = Path();
+
+    if (arrowOnTop) {
+      path
+        ..moveTo(left + radius, bodyTop)
+        ..lineTo(safeArrowX - arrowHalfWidth, bodyTop)
+        ..lineTo(safeArrowX, 0.5)
+        ..lineTo(safeArrowX + arrowHalfWidth, bodyTop)
+        ..lineTo(right - radius, bodyTop)
+        ..quadraticBezierTo(right, bodyTop, right, bodyTop + radius)
+        ..lineTo(right, bodyBottom - radius)
+        ..quadraticBezierTo(right, bodyBottom, right - radius, bodyBottom)
+        ..lineTo(left + radius, bodyBottom)
+        ..quadraticBezierTo(left, bodyBottom, left, bodyBottom - radius)
+        ..lineTo(left, bodyTop + radius)
+        ..quadraticBezierTo(left, bodyTop, left + radius, bodyTop)
+        ..close();
+    } else {
+      path
+        ..moveTo(left + radius, bodyTop)
+        ..lineTo(right - radius, bodyTop)
+        ..quadraticBezierTo(right, bodyTop, right, bodyTop + radius)
+        ..lineTo(right, bodyBottom - radius)
+        ..quadraticBezierTo(right, bodyBottom, right - radius, bodyBottom)
+        ..lineTo(safeArrowX + arrowHalfWidth, bodyBottom)
+        ..lineTo(safeArrowX, size.height - 0.5)
+        ..lineTo(safeArrowX - arrowHalfWidth, bodyBottom)
+        ..lineTo(left + radius, bodyBottom)
+        ..quadraticBezierTo(left, bodyBottom, left, bodyBottom - radius)
+        ..lineTo(left, bodyTop + radius)
+        ..quadraticBezierTo(left, bodyTop, left + radius, bodyTop)
+        ..close();
+    }
+
+    canvas.drawShadow(path, Colors.black.withValues(alpha: 0.16), 8, false);
+
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = Colors.white
+        ..style = PaintingStyle.fill,
+    );
+
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = AppColors.inputBorder.withValues(alpha: 0.55)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _DonutTooltipPainter oldDelegate) {
+    return oldDelegate.arrowOnTop != arrowOnTop || oldDelegate.arrowX != arrowX;
   }
 }
 
@@ -198,11 +542,13 @@ class _DonutPainter extends CustomPainter {
   final double stroke;
   final int? selectedIndex;
 
-  static const _grow = 6.0; // tambahan tebal segmen terpilih
+  static const _grow = 6.0;
 
   @override
   void paint(Canvas canvas, Size size) {
+    // Dipertahankan seperti donut awal.
     final inset = (stroke + _grow) / 2;
+
     final rect = Rect.fromLTWH(
       inset,
       inset,
@@ -210,12 +556,16 @@ class _DonutPainter extends CustomPainter {
       size.height - inset * 2,
     );
 
-    final paint = Paint()..style = PaintingStyle.stroke;
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      // Ujung segmen datar, seperti gambar kedua.
+      ..strokeCap = StrokeCap.butt;
 
-    // Lingkaran dasar (kalau total jatah belum 100%)
+    // Lingkaran dasar untuk jatah yang belum dialokasikan.
     paint
       ..strokeWidth = stroke
       ..color = AppColors.primarySoft;
+
     canvas.drawArc(rect, 0, 2 * math.pi, false, paint);
 
     const gap = 0.035;
@@ -223,15 +573,18 @@ class _DonutPainter extends CustomPainter {
     final hasSelection = selectedIndex != null;
 
     for (var i = 0; i < segments.length; i++) {
-      final s = segments[i];
-      final sweep = s.percent / 100 * 2 * math.pi;
+      final segment = segments[i];
+      final sweep = segment.percent / 100 * 2 * math.pi;
+
       if (sweep > 0) {
-        final selected = i == selectedIndex;
+        final isSelected = i == selectedIndex;
+
         paint
-          ..strokeWidth = selected ? stroke + _grow : stroke
-          ..color = hasSelection && !selected
-              ? s.color.withValues(alpha: 0.4)
-              : s.color;
+          ..strokeWidth = isSelected ? stroke + _grow : stroke
+          ..color = hasSelection && !isSelected
+              ? segment.color.withValues(alpha: 0.4)
+              : segment.color;
+
         canvas.drawArc(
           rect,
           start + gap / 2,
@@ -240,10 +593,11 @@ class _DonutPainter extends CustomPainter {
           paint,
         );
       }
+
       start += sweep;
     }
   }
 
   @override
-  bool shouldRepaint(covariant _DonutPainter old) => true;
+  bool shouldRepaint(covariant _DonutPainter oldDelegate) => true;
 }

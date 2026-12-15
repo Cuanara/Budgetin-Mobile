@@ -4,43 +4,59 @@ import 'package:get/get.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/formatter.dart';
 import '../../../../core/utils/money_utils.dart';
+import '../../../../routes/app_routes.dart';
 import '../../../../shared/navigation/bottom_nav_router.dart';
 import '../../../../shared/widgets/app_bottom_nav.dart';
 import '../../../../shared/widgets/app_toast.dart';
 import '../../../../shared/widgets/brand_logo.dart';
 import '../../../notification/presentation/widgets/notification_bell.dart';
 import '../../../profile/presentation/widgets/account_menu_button.dart';
+import '../../../savings/presentation/controllers/savings_controller.dart';
 import '../../domain/entities/budget_category.dart';
 import '../controllers/budget_controller.dart';
+import '../controllers/budget_rollover_controller.dart';
 import '../widgets/add_category_dialog.dart';
 import '../widgets/budget_category_card.dart';
 import '../widgets/budget_donut.dart';
 import '../widgets/confirm_delete_dialog.dart';
+import '../widgets/rollover_dialog.dart';
 
-class BudgetScreen extends GetView<BudgetController> {
+class BudgetScreen extends StatefulWidget {
   const BudgetScreen({super.key});
 
+  @override
+  State<BudgetScreen> createState() => _BudgetScreenState();
+}
+
+class _BudgetScreenState extends State<BudgetScreen> {
   static const double _maxWidth = 480;
 
-  Future<void> _saveIncome(int value) async {
-    if (value == controller.income.value) return;
-    final error = await controller.setIncome(value);
-    if (error != null) {
-      AppToast.error(error);
-    } else {
-      AppToast.success('Pemasukan diperbarui');
+  final controller = Get.find<BudgetController>();
+
+  @override
+  void initState() {
+    super.initState();
+
+    // Dibuka dari notifikasi "sisa budget": langsung tampilkan dialog.
+    final args = Get.arguments;
+    if (args is Map && args['popup'] == 'rollover') {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _openRollover();
+      });
     }
   }
 
   Future<void> _openAdd(BuildContext context) async {
     final input = await showAddCategoryDialog(
       context,
-      income: controller.income.value,
+      income: controller.budgetAmount,
       categories: controller.categories.toList(),
     );
+
     if (input == null) return;
 
     final error = await controller.addCategory(input);
+
     if (error != null) {
       AppToast.error(error);
     } else {
@@ -48,15 +64,62 @@ class BudgetScreen extends GetView<BudgetController> {
     }
   }
 
-  Future<void> _confirmDelete(BuildContext context, BudgetCategory c) async {
-    final ok = await showConfirmDeleteDialog(context, name: c.name);
+  Future<void> _confirmDelete(
+    BuildContext context,
+    BudgetCategory category,
+  ) async {
+    final ok = await showConfirmDeleteDialog(context, name: category.name);
+
     if (ok != true) return;
 
-    final error = await controller.removeCategory(c.id);
+    final error = await controller.removeCategory(category.id);
+
     if (error != null) {
       AppToast.error(error);
     } else {
-      AppToast.success('Kategori "${c.name}" dihapus');
+      AppToast.success('Kategori "${category.name}" dihapus');
+    }
+  }
+
+  /// Cek sisa budget bulan lalu, lalu tampilkan dialog alokasi.
+  Future<void> _openRollover() async {
+    final rollover = Get.find<BudgetRolloverController>();
+
+    final result = await rollover.check();
+    final check = result.check;
+
+    if (check == null) {
+      AppToast.error(
+        result.error ?? 'Tidak ada sisa budget untuk dialokasikan.',
+      );
+      return;
+    }
+
+    // Daftar tujuan tabungan diambil dari target tabungan yang sudah ada.
+    final savings = Get.isRegistered<SavingsController>()
+        ? Get.find<SavingsController>()
+        : null;
+
+    if (savings != null && savings.targets.isEmpty) {
+      await savings.load(silent: true);
+    }
+
+    if (!mounted) return;
+
+    final request = await showRolloverDialog(
+      context,
+      check: check,
+      targets: savings?.targets.toList() ?? const [],
+    );
+
+    if (request == null) return;
+
+    final error = await rollover.submit(request);
+
+    if (error != null) {
+      AppToast.error(error);
+    } else {
+      AppToast.success('Sisa budget dialokasikan ke ${request.label}');
     }
   }
 
@@ -65,7 +128,7 @@ class BudgetScreen extends GetView<BudgetController> {
     return Scaffold(
       bottomNavigationBar: AppBottomNav(
         currentIndex: 2,
-        onTap: (i) => goToTab(i, current: 2),
+        onTap: (index) => goToTab(index, current: 2),
       ),
       body: Container(
         decoration: const BoxDecoration(
@@ -104,8 +167,9 @@ class BudgetScreen extends GetView<BudgetController> {
               );
             }
 
-            final income = controller.income.value;
-            final cats = controller.categories.toList();
+            final income = controller.budgetAmount;
+            final walletBalance = controller.budgetWalletBalance.value;
+            final categories = controller.categories.toList();
 
             return RefreshIndicator(
               color: AppColors.primary,
@@ -119,16 +183,25 @@ class BudgetScreen extends GetView<BudgetController> {
                     padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
                     children: [
                       _Header(date: Formatter.longDate(DateTime.now())),
-                      const SizedBox(height: 16),
+                      const SizedBox(height: 8),
+
+                      // Tombol tambah kategori terpisah dari kartu pemasukan.
+                      _AddCategoryButton(onTap: () => _openAdd(context)),
+                      const SizedBox(height: 8),
+
+                      // Pemasukan hanya dibaca. Riwayat ada di dalam kartu.
                       _IncomeCard(
                         income: income,
-                        onSave: _saveIncome,
-                        onAdd: () => _openAdd(context),
+                        onHistory: () {
+                          Get.toNamed(AppRoutes.budgetHistory);
+                        },
                       ),
                       const SizedBox(height: 12),
-                      _AllocationCard(income: income, categories: cats),
+
+                      _AllocationCard(income: income, categories: categories),
                       const SizedBox(height: 12),
-                      if (cats.isEmpty)
+
+                      if (categories.isEmpty)
                         const Padding(
                           padding: EdgeInsets.symmetric(vertical: 32),
                           child: Text(
@@ -141,13 +214,13 @@ class BudgetScreen extends GetView<BudgetController> {
                           ),
                         )
                       else
-                        for (final c in cats)
+                        for (final category in categories)
                           Padding(
                             padding: const EdgeInsets.only(bottom: 12),
                             child: BudgetCategoryCard(
-                              category: c,
-                              allocation: controller.allocationOf(c),
-                              onDelete: () => _confirmDelete(context, c),
+                              category: category,
+                              allocation: controller.allocationOf(category),
+                              onDelete: () => _confirmDelete(context, category),
                             ),
                           ),
                     ],
@@ -190,7 +263,11 @@ class _Header extends StatelessWidget {
         const SizedBox(height: 8),
         const Row(
           children: [
-            Icon(Icons.pie_chart_outline, size: 22, color: AppColors.textPrimary),
+            Icon(
+              Icons.pie_chart_outline,
+              size: 22,
+              color: AppColors.textPrimary,
+            ),
             SizedBox(width: 6),
             Text(
               'Budget',
@@ -207,62 +284,49 @@ class _Header extends StatelessWidget {
   }
 }
 
-/// Kartu pemasukan utama. Nilai disimpan saat selesai mengetik / kehilangan fokus.
-class _IncomeCard extends StatefulWidget {
-  const _IncomeCard({
-    required this.income,
-    required this.onSave,
-    required this.onAdd,
-  });
+/// Tombol tambah kategori yang berada di bawah judul Budget.
+class _AddCategoryButton extends StatelessWidget {
+  const _AddCategoryButton({required this.onTap});
 
-  final int income;
-  final ValueChanged<int> onSave;
-  final VoidCallback onAdd;
+  final VoidCallback onTap;
 
   @override
-  State<_IncomeCard> createState() => _IncomeCardState();
+  Widget build(BuildContext context) {
+    return Align(
+      alignment: Alignment.centerRight,
+      child: SizedBox(
+        height: 34,
+        child: ElevatedButton(
+          onPressed: onTap,
+          style: ElevatedButton.styleFrom(
+            backgroundColor: AppColors.primary,
+            foregroundColor: Colors.white,
+            elevation: 0,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            shape: const StadiumBorder(),
+          ),
+          child: const Text(
+            '+ Tambah kategori',
+            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
-class _IncomeCardState extends State<_IncomeCard> {
-  late final _c = TextEditingController(text: groupThousands(widget.income));
-  final _focus = FocusNode();
+/// Kartu pemasukan. Nilai hanya ditampilkan dan tidak bisa diedit.
+class _IncomeCard extends StatelessWidget {
+  const _IncomeCard({required this.income, required this.onHistory});
 
-  @override
-  void initState() {
-    super.initState();
-    _focus.addListener(() {
-      if (!_focus.hasFocus) _commit();
-    });
-  }
-
-  @override
-  void didUpdateWidget(covariant _IncomeCard old) {
-    super.didUpdateWidget(old);
-    if (old.income != widget.income && !_focus.hasFocus) {
-      _c.text = groupThousands(widget.income);
-    }
-  }
-
-  @override
-  void dispose() {
-    _c.dispose();
-    _focus.dispose();
-    super.dispose();
-  }
-
-  void _commit() {
-    final v = int.tryParse(_c.text.replaceAll('.', '')) ?? 0;
-    if (v <= 0) {
-      _c.text = groupThousands(widget.income); // kembalikan nilai lama
-      return;
-    }
-    widget.onSave(v);
-  }
+  /// Diisi dengan saldo wallet Budget Bulanan.
+  final int income;
+  final VoidCallback onHistory;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
@@ -282,57 +346,70 @@ class _IncomeCardState extends State<_IncomeCard> {
             style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
           ),
           const SizedBox(height: 6),
-          TextField(
-            controller: _c,
-            focusNode: _focus,
-            keyboardType: TextInputType.number,
-            inputFormatters: [ThousandsInputFormatter()],
-            textInputAction: TextInputAction.done,
-            onSubmitted: (_) => _focus.unfocus(),
-            style: const TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w800,
-              color: AppColors.textPrimary,
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: AppColors.success),
             ),
-            decoration: InputDecoration(
-              prefixText: 'Rp ',
-              prefixStyle: const TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w700,
-                color: AppColors.textPrimary,
-              ),
-              isDense: true,
-              filled: true,
-              fillColor: Colors.white,
-              contentPadding:
-                  const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(10),
-                borderSide: const BorderSide(color: AppColors.success),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(10),
-                borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
-              ),
-            ),
-          ),
-          const SizedBox(height: 10),
-          SizedBox(
-            height: 42,
-            child: OutlinedButton(
-              onPressed: widget.onAdd,
-              style: OutlinedButton.styleFrom(
-                foregroundColor: AppColors.textPrimary,
-                side: const BorderSide(color: AppColors.inputBorder),
-                shape: const StadiumBorder(),
-              ),
-              child: const Text(
-                '+ Tambah kategori',
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-              ),
+            child: Row(
+              children: [
+                const Text(
+                  'Rp ',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+                Expanded(
+                  child: Text(
+                    groupThousands(income),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
+          const SizedBox(height: 8),
+          _HistoryButton(onTap: onHistory),
         ],
+      ),
+    );
+  }
+}
+
+/// Tombol menuju halaman Riwayat Alokasi Budget.
+class _HistoryButton extends StatelessWidget {
+  const _HistoryButton({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 38,
+      child: ElevatedButton(
+        onPressed: onTap,
+        style: ElevatedButton.styleFrom(
+          backgroundColor: Colors.white,
+          foregroundColor: AppColors.primary,
+          elevation: 8,
+          shadowColor: const Color(0x14000000),
+          shape: const StadiumBorder(),
+        ),
+        child: const Text(
+          'Riwayat Alokasi Budget',
+          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+        ),
       ),
     );
   }
@@ -351,19 +428,27 @@ class _AllocationCard extends StatefulWidget {
 class _AllocationCardState extends State<_AllocationCard> {
   int? _selected;
 
-  void _select(int? i) => setState(() => _selected = i);
+  void _select(int? index) {
+    setState(() => _selected = index);
+  }
 
   @override
-  void didUpdateWidget(covariant _AllocationCard old) {
-    super.didUpdateWidget(old);
-    // Kategori berubah (tambah/hapus): reset pilihan supaya tidak salah segmen
-    if (old.categories.length != widget.categories.length) _selected = null;
+  void didUpdateWidget(covariant _AllocationCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+
+    // Kategori berubah: reset pilihan supaya tidak salah segmen.
+    if (oldWidget.categories.length != widget.categories.length) {
+      _selected = null;
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final cats = widget.categories;
-    final total = cats.fold<int>(0, (s, c) => s + c.percent);
+    final categories = widget.categories;
+    final total = categories.fold<int>(
+      0,
+      (sum, category) => sum + category.percent,
+    );
     final free = 100 - total;
 
     return Container(
@@ -394,29 +479,29 @@ class _AllocationCardState extends State<_AllocationCard> {
           Center(
             child: BudgetDonut(
               segments: [
-                for (var i = 0; i < cats.length; i++)
+                for (var i = 0; i < categories.length; i++)
                   DonutSegment(
-                    label: cats[i].name,
-                    percent: cats[i].percent,
+                    label: categories[i].name,
+                    percent: categories[i].percent,
                     amount: Formatter.rupiah(
-                      widget.income * cats[i].percent ~/ 100,
+                      widget.income * categories[i].percent ~/ 100,
                       dot: true,
                     ),
                     color: budgetColorAt(i),
                   ),
               ],
               centerLabel: 'Pemasukan',
-              centerValue: compactRupiah(widget.income),
+              centerValue: formatBudgetDonutValue(widget.income),
               selectedIndex: _selected,
               onSelect: _select,
             ),
           ),
           const SizedBox(height: 16),
-          for (var i = 0; i < cats.length; i++)
+          for (var i = 0; i < categories.length; i++)
             _LegendRow(
               color: budgetColorAt(i),
-              name: cats[i].name,
-              percent: cats[i].percent,
+              name: categories[i].name,
+              percent: categories[i].percent,
               selected: _selected == i,
               dimmed: _selected != null && _selected != i,
               onTap: () => _select(_selected == i ? null : i),
@@ -424,7 +509,7 @@ class _AllocationCardState extends State<_AllocationCard> {
           if (free > 0)
             _LegendRow(
               color: AppColors.primarySoft,
-              name: 'Belum dialokasikan',
+              name: 'Lainnya',
               percent: free,
               dimmed: _selected != null,
             ),
@@ -468,7 +553,10 @@ class _LegendRow extends StatelessWidget {
                 Container(
                   width: 8,
                   height: 8,
-                  decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+                  decoration: BoxDecoration(
+                    color: color,
+                    shape: BoxShape.circle,
+                  ),
                 ),
                 const SizedBox(width: 8),
                 Expanded(

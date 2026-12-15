@@ -19,10 +19,14 @@ class BudgetCategoryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final initial = category.name.isEmpty ? '?' : category.name[0].toUpperCase();
-    final progress =
-        allocation <= 0 ? 0.0 : (category.spent / allocation).clamp(0.0, 1.0);
-    final over = allocation > 0 && category.spent >= allocation;
+    final initial =
+        category.name.isEmpty ? '?' : category.name[0].toUpperCase();
+
+    final progress = allocation <= 0
+        ? 0.0
+        : (category.spent / allocation)
+            .clamp(0.0, 1.0)
+            .toDouble();
 
     return Container(
       padding: const EdgeInsets.all(14),
@@ -90,8 +94,12 @@ class BudgetCategoryCard extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           Text(
-            'Alokasi ${Formatter.rupiah(allocation, dot: true)} · ${category.percent}%',
-            style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
+            'Alokasi ${Formatter.rupiah(allocation, dot: true)} · '
+            '${category.percent}%',
+            style: const TextStyle(
+              fontSize: 11,
+              color: AppColors.textSecondary,
+            ),
           ),
           const SizedBox(height: 6),
           ClipRRect(
@@ -100,18 +108,17 @@ class BudgetCategoryCard extends StatelessWidget {
               value: progress,
               minHeight: 8,
               backgroundColor: AppColors.primarySoft,
-              valueColor: AlwaysStoppedAnimation(
-                over ? AppColors.expense : AppColors.success,
+              valueColor: const AlwaysStoppedAnimation<Color>(
+                AppColors.success,
               ),
             ),
           ),
           const SizedBox(height: 6),
           Text(
             'Terpakai ${compactRupiah(category.spent)}',
-            style: TextStyle(
+            style: const TextStyle(
               fontSize: 11,
-              fontWeight: over ? FontWeight.w700 : FontWeight.w400,
-              color: over ? AppColors.expense : AppColors.textSecondary,
+              color: AppColors.textSecondary,
             ),
           ),
         ],
