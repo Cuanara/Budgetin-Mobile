@@ -51,10 +51,25 @@ class _AddCategoryDialogState extends State<AddCategoryDialog> {
   int get _totalPercent =>
       widget.categories.fold<int>(0, (s, c) => s + c.percent);
 
+  /// Jatah yang belum dibagikan.
+  int get _availablePercent {
+    final remaining = 100 - _totalPercent;
+    return remaining < 0 ? 0 : remaining;
+  }
+
+  /// Jatah yang harus dipotong dari kategori lain (0 kalau masih cukup).
+  int get _take {
+    final value = _percent - _availablePercent;
+    return value < 0 ? 0 : value;
+  }
+
+  /// Sumber hanya diperlukan kalau jatah yang tersisa tidak cukup.
+  bool get _needsSource => _take > 0;
+
   /// Urutan dropdown: terbalik dari daftar di halaman (sesuai desain).
   List<BudgetCategory> get _choices => widget.categories.reversed.toList();
 
-  bool _canTake(BudgetCategory c) => c.percent >= (_percent < 1 ? 1 : _percent);
+  bool _canTake(BudgetCategory c) => c.percent >= (_take < 1 ? 1 : _take);
 
   BudgetCategory? get _source {
     for (final c in widget.categories) {
@@ -65,12 +80,24 @@ class _AddCategoryDialogState extends State<AddCategoryDialog> {
 
   /// Pertahankan pilihan kalau masih valid, kalau tidak pilih yang pertama valid.
   void _syncSource() {
+    _sourceError = false;
+
+    // Kalau jatah yang belum dibagikan cukup, tidak perlu memilih sumber.
+    if (!_needsSource) {
+      _sourceId = null;
+      _pickerOpen = false;
+      return;
+    }
+
     final current = _source;
     if (current != null && _canTake(current)) return;
+
     _sourceId = null;
-    for (final c in _choices) {
-      if (_canTake(c)) {
-        _sourceId = c.id;
+
+    for (final category in _choices) {
+      if (_canTake(category)) {
+        // _sourceId menyimpan ID alokasi.
+        _sourceId = category.id;
         break;
       }
     }
@@ -85,21 +112,33 @@ class _AddCategoryDialogState extends State<AddCategoryDialog> {
 
   void _setPercent(int value) {
     _percentC.text = '$value';
-    _percentC.selection = TextSelection.collapsed(offset: _percentC.text.length);
+    _percentC.selection = TextSelection.collapsed(
+      offset: _percentC.text.length,
+    );
     setState(_syncSource);
   }
 
   void _submit() {
     final valid = _formKey.currentState?.validate() ?? false;
-    final src = _source;
-    setState(() => _sourceError = src == null);
-    if (!valid || src == null) return;
+    final needsSource = _needsSource;
+    final source = needsSource ? _source : null;
+
+    setState(() {
+      _sourceError = needsSource && source == null;
+    });
+
+    if (!valid || (needsSource && source == null)) return;
 
     Navigator.of(context).pop(
       AddCategoryInput(
         name: _nameC.text.trim(),
         percent: _percent,
-        takeFromId: src.id,
+
+        // source_category_id adalah categoryId, bukan allocation id.
+        takeFromId: source?.categoryId ?? '',
+
+        // source_allocation_id adalah ID alokasi.
+        sourceAllocationId: source?.id,
       ),
     );
   }
@@ -107,7 +146,9 @@ class _AddCategoryDialogState extends State<AddCategoryDialog> {
   @override
   Widget build(BuildContext context) {
     final src = _source;
-    final nameLabel = _nameC.text.trim().isEmpty ? 'Kategori baru' : _nameC.text.trim();
+    final nameLabel = _nameC.text.trim().isEmpty
+        ? 'Kategori baru'
+        : _nameC.text.trim();
 
     return Dialog(
       backgroundColor: Colors.white,
@@ -154,7 +195,10 @@ class _AddCategoryDialogState extends State<AddCategoryDialog> {
                 const SizedBox(height: 2),
                 const Text(
                   'Atur jatah budget untuk kategori baru.',
-                  style: TextStyle(fontSize: 10, color: AppColors.textSecondary),
+                  style: TextStyle(
+                    fontSize: 10,
+                    color: AppColors.textSecondary,
+                  ),
                 ),
                 const SizedBox(height: 14),
 
@@ -192,7 +236,10 @@ class _AddCategoryDialogState extends State<AddCategoryDialog> {
                 const SizedBox(height: 2),
                 const Text(
                   'Berapa persen pemasukanmu yang ingin dijatahkan untuk kategori ini?',
-                  style: TextStyle(fontSize: 10, color: AppColors.textSecondary),
+                  style: TextStyle(
+                    fontSize: 10,
+                    color: AppColors.textSecondary,
+                  ),
                 ),
                 const SizedBox(height: 6),
                 Row(
@@ -217,8 +264,9 @@ class _AddCategoryDialogState extends State<AddCategoryDialog> {
                         validator: (_) {
                           if (_percent < 1) return 'Min 1%';
                           if (_percent > 100) return 'Maks 100%';
-                          if (!widget.categories.any(_canTake)) {
-                            return 'Terlalu besar';
+                          if (_needsSource &&
+                              !widget.categories.any(_canTake)) {
+                            return 'Jatah sumber tidak cukup';
                           }
                           return null;
                         },
@@ -266,16 +314,32 @@ class _AddCategoryDialogState extends State<AddCategoryDialog> {
                 ),
                 const SizedBox(height: 14),
 
-                // Ambil dari
-                const Text(
-                  'Ambil jatahnya dari',
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textPrimary,
+                // Info jatah (hanya muncul kalau persen sudah diisi)
+                if (_percent > 0) ...[
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: AppColors.fieldFill,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      _needsSource
+                          ? 'Jatah yang belum dibagikan hanya $_availablePercent%, '
+                              'jadi $_take% akan dikurangi dari kategori yang kamu pilih.'
+                          : 'Masih ada jatah $_availablePercent% yang belum dibagikan. '
+                              'Kategori ini memakai $_percent% dari jatah tersebut.',
+                      style: const TextStyle(
+                        fontSize: 10,
+                        height: 1.4,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
                   ),
-                ),
-                const SizedBox(height: 2),
+                  const SizedBox(height: 10),
+                ],
+
+                // Ambil dari: satu blok saja, selalu tampil.
+                // Wajib dipilih hanya kalau jatah yang belum dibagikan kurang.
                 const Text(
                   'Total jatah semua kategori harus 100%, jadi jatah kategori baru akan dikurangi dari kategori yang kamu pilih.',
                   style: TextStyle(
@@ -295,18 +359,18 @@ class _AddCategoryDialogState extends State<AddCategoryDialog> {
                     ),
                   ),
 
-                // Ringkasan
-                if (src != null && _percent > 0) ...[
+                // Ringkasan (hanya kalau ada kategori yang dipotong)
+                if (_needsSource && src != null) ...[
                   const SizedBox(height: 12),
                   _Summary(
                     sourceName: src.name,
                     before: src.percent,
-                    after: src.percent - _percent,
-                    afterRp: _rp(src.percent - _percent),
+                    after: src.percent - _take,
+                    afterRp: _rp(src.percent - _take),
                     newName: nameLabel,
                     newPercent: _percent,
                     newRp: _rp(_percent),
-                    total: _totalPercent,
+                    total: (_totalPercent + _percent).clamp(0, 100),
                   ),
                 ],
                 const SizedBox(height: 16),
@@ -320,7 +384,9 @@ class _AddCategoryDialogState extends State<AddCategoryDialog> {
                           onPressed: () => Navigator.of(context).pop(),
                           style: OutlinedButton.styleFrom(
                             foregroundColor: AppColors.textPrimary,
-                            side: const BorderSide(color: AppColors.inputBorder),
+                            side: const BorderSide(
+                              color: AppColors.inputBorder,
+                            ),
                             shape: const StadiumBorder(),
                           ),
                           child: const Text(
@@ -422,7 +488,7 @@ class _AddCategoryDialogState extends State<AddCategoryDialog> {
                           category: c,
                           enabled: _canTake(c),
                           selected: c.id == _sourceId,
-                          newPercent: _percent,
+                          take: _take,
                           income: widget.income,
                           onTap: () => setState(() {
                             _sourceId = c.id;
@@ -447,7 +513,7 @@ class _SourceRow extends StatelessWidget {
     required this.category,
     required this.enabled,
     required this.selected,
-    required this.newPercent,
+    required this.take,
     required this.income,
     required this.onTap,
   });
@@ -455,14 +521,18 @@ class _SourceRow extends StatelessWidget {
   final BudgetCategory category;
   final bool enabled;
   final bool selected;
-  final int newPercent;
+
+  /// Jatah yang akan dipotong dari kategori sumber.
+  final int take;
   final int income;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final after = category.percent - newPercent;
-    final initial = category.name.isEmpty ? '?' : category.name[0].toUpperCase();
+    final after = category.percent - take;
+    final initial = category.name.isEmpty
+        ? '?'
+        : category.name[0].toUpperCase();
 
     return Opacity(
       opacity: enabled ? 1 : 0.4,
@@ -518,7 +588,7 @@ class _SourceRow extends StatelessWidget {
                     ],
                   ),
                 ),
-                if (newPercent > 0 && enabled)
+                if (take > 0 && enabled)
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
@@ -610,7 +680,10 @@ class _Summary extends StatelessWidget {
                 ),
                 const SizedBox(width: 4),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 5,
+                    vertical: 1,
+                  ),
                   decoration: BoxDecoration(
                     color: AppColors.primary,
                     borderRadius: BorderRadius.circular(8),
@@ -655,7 +728,9 @@ class _Summary extends StatelessWidget {
   Widget _line(Widget left, String right, {bool bold = false}) {
     return Row(
       children: [
-        Expanded(child: Align(alignment: Alignment.centerLeft, child: left)),
+        Expanded(
+          child: Align(alignment: Alignment.centerLeft, child: left),
+        ),
         const SizedBox(width: 8),
         Text(
           right,
@@ -753,9 +828,9 @@ const _inputStyle = TextStyle(fontSize: 12, color: AppColors.textPrimary);
 
 InputDecoration _decoration({String? hint, String? suffixText}) {
   OutlineInputBorder border(Color color) => OutlineInputBorder(
-        borderRadius: BorderRadius.circular(10),
-        borderSide: BorderSide(color: color),
-      );
+    borderRadius: BorderRadius.circular(10),
+    borderSide: BorderSide(color: color),
+  );
 
   return InputDecoration(
     hintText: hint,
@@ -766,7 +841,11 @@ InputDecoration _decoration({String? hint, String? suffixText}) {
       fontWeight: FontWeight.w700,
       color: AppColors.textSecondary,
     ),
-    errorStyle: const TextStyle(fontSize: 9, height: 1.2, color: AppColors.expense),
+    errorStyle: const TextStyle(
+      fontSize: 9,
+      height: 1.2,
+      color: AppColors.expense,
+    ),
     filled: true,
     fillColor: AppColors.fieldFill,
     isDense: true,

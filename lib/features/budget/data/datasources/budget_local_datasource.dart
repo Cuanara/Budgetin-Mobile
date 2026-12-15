@@ -1,9 +1,11 @@
 import 'dart:convert';
 
+import 'package:budgetin_mobile/features/budget/domain/entities/category_option.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../domain/entities/add_category_input.dart';
+import '../../domain/entities/rollover.dart';
 import '../models/budget_model.dart';
 import 'budget_remote_datasource.dart';
 
@@ -139,6 +141,45 @@ class BudgetLocalDataSource implements BudgetRemoteDataSource {
 
     await _write(BudgetOverviewModel(income: data.income, categories: rest));
     debugPrint('✅ [LOCAL] budget delete: ${target.name}');
+  }
+
+  @override
+  Future<List<CategoryOption>> getCategoryOptions() async {
+    return const [
+      CategoryOption(id: 'cat-makan', name: 'Makan'),
+      CategoryOption(id: 'cat-transportasi', name: 'Transportasi'),
+      CategoryOption(id: 'cat-belanja', name: 'Belanja'),
+      CategoryOption(id: 'cat-tagihan', name: 'Tagihan'),
+      CategoryOption(id: 'cat-pendidikan', name: 'Pendidikan'),
+      CategoryOption(id: 'cat-kesehatan', name: 'Kesehatan'),
+      CategoryOption(id: 'cat-hiburan', name: 'Hiburan'),
+    ];
+  }
+
+  // ---------------------------------------------------------------------
+  // Rollover: mode lokal tidak punya data sisa budget
+  // ---------------------------------------------------------------------
+
+  @override
+  Future<RolloverCheck> checkRollover() async {
+    return const RolloverCheck(
+      hasRollover: false,
+      remaining: 0,
+      income: 0,
+      used: 0,
+      month: 0,
+      year: 0,
+    );
+  }
+
+  @override
+  Future<void> rollover(RolloverRequest request) async {
+    throw UnsupportedError('Rollover hanya tersedia lewat API.');
+  }
+
+  @override
+  Future<List<RolloverHistoryItem>> getRolloverHistory() async {
+    return const [];
   }
 
   /// Pastikan total jatah selalu 100%. Selisih dibagi proporsional.
