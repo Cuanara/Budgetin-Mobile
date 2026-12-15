@@ -39,10 +39,11 @@ class VerifyEmailController extends GetxController {
   void _startCooldown() {
     _timer?.cancel();
     secondsLeft.value = resendCooldown;
-    _timer = Timer.periodic(const Duration(seconds: 1), (t) {
+
+    _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
       if (secondsLeft.value <= 1) {
         secondsLeft.value = 0;
-        t.cancel();
+        timer.cancel();
       } else {
         secondsLeft.value--;
       }
@@ -53,15 +54,18 @@ class VerifyEmailController extends GetxController {
 
   Future<void> verify(String otp) async {
     errorMessage.value = null;
+
     if (otp.length < 6) {
       errorMessage.value = 'Masukkan 6 digit kode OTP.';
       return;
     }
 
     isLoading.value = true;
+
     final result = await verifyOtpUseCase(
       VerifyOtpParams(email: email, otp: otp),
     );
+
     isLoading.value = false;
 
     result.fold(
@@ -73,18 +77,20 @@ class VerifyEmailController extends GetxController {
         }
       },
       (_) {
-        AppToast.success('Email terverifikasi. Silakan masuk.');
-        Get.offAllNamed(AppRoutes.login);
+        // Setelah OTP berhasil, tampilkan halaman Verifikasi Berhasil.
+        Get.offAllNamed(AppRoutes.verifyEmailSuccess);
       },
     );
   }
 
   Future<void> resend() async {
     if (!canResend) return;
+
     errorMessage.value = null;
     isResending.value = true;
 
     final result = await resendOtpUseCase(email);
+
     isResending.value = false;
 
     result.fold(

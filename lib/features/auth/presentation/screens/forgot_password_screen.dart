@@ -61,8 +61,8 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     }
 
     Get.toNamed(
-      AppRoutes.resetPassword,
-      arguments: {'email': email},
+      AppRoutes.resetPasswordOtp,
+      arguments: email,
     );
   }
 
@@ -97,7 +97,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
             subtitle:
                 'Masukkan email akunmu. Kami akan mengirim kode OTP untuk reset password.',
           ),
-          const VGap(20),
+          const VGap(28),
           AuthTextField(
             label: 'Email',
             controller: _emailController,
@@ -105,7 +105,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
             keyboardType: TextInputType.emailAddress,
             errorText: _error,
           ),
-          const VGap(20),
+          const VGap(32),
           Obx(
             () => PrimaryButton(
               label: 'Kirim kode OTP',
@@ -119,4 +119,4 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       ),
     );
   }
-}
+} 
