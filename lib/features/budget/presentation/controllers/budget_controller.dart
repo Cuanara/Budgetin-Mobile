@@ -12,17 +12,23 @@ import '../../domain/usecases/get_budget_usecase.dart';
 import '../../domain/usecases/update_income_usecase.dart';
 
 class BudgetController extends GetxController {
-  BudgetController(this._get, this._updateIncome, this._add, this._delete);
+  BudgetController(
+    this._get,
+    this._updateIncome,
+    this._add,
+    this._delete,
+  );
 
   final GetBudgetUseCase _get;
   final UpdateIncomeUseCase _updateIncome;
   final AddBudgetCategoryUseCase _add;
   final DeleteBudgetCategoryUseCase _delete;
 
-  /// Total pemasukan untuk alokasi dari GET /budgets.
+  /// Total pemasukan yang menjadi dasar alokasi dari GET /budgets.
   final income = 0.obs;
 
   /// Saldo sebenarnya di wallet Budget Bulanan dari GET /wallets.
+  /// Dipisahkan dari pemasukan karena ini bukan dasar perhitungan alokasi.
   final Rxn<int> budgetWalletBalance = Rxn<int>();
 
   final categories = <BudgetCategory>[].obs;
@@ -37,11 +43,13 @@ class BudgetController extends GetxController {
 
   int get availablePercent => (100 - totalPercent).clamp(0, 100);
 
-  /// Nilai yang ditampilkan dan dipakai sebagai dasar alokasi.
+  // Angka saldo wallet Budget yang ditampilkan.
 int get budgetAmount => budgetWalletBalance.value ?? 0;
 
+// Alokasi tetap dihitung dari pemasukan, bukan saldo wallet
+// yang berkurang setiap kali ada pengeluaran.
 int allocationOf(BudgetCategory category) =>
-    budgetAmount * category.percent ~/ 100;
+    income.value * category.percent ~/ 100;
 
   @override
   void onInit() {

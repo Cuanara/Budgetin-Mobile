@@ -1,3 +1,4 @@
+import 'package:budgetin_mobile/core/utils/app_date_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -6,7 +7,46 @@ import '../../domain/entities/transaction_input.dart';
 
 const _quickAmounts = [10000, 20000, 50000, 100000];
 
-const _savingsWalletName = 'Tabungan';
+const _budgetWalletOptionId = 'wallet-option-budget-bulanan';
+const _savingsWalletOptionId = 'wallet-option-tabungan';
+
+class _WalletChoice {
+  const _WalletChoice({
+    required this.optionId,
+    required this.name,
+    required this.walletId,
+  });
+
+  final String optionId;
+  final String name;
+
+  /// ID wallet asli dari API. Tidak menggunakan ID buatan Flutter.
+  final String? walletId;
+}
+
+class _SelectOption {
+  const _SelectOption({
+    required this.id,
+    required this.name,
+    this.enabled = true,
+    this.helperText,
+  });
+
+  final String id;
+  final String name;
+  final bool enabled;
+  final String? helperText;
+}
+
+List<_SelectOption> _toSelectOptions(List<FormOption> options) {
+  return [
+    for (final option in options)
+      _SelectOption(
+        id: option.id,
+        name: option.name,
+      ),
+  ];
+}
 
 Future<TransactionInput?> showTransactionFormDialog(
   BuildContext context, {
@@ -88,50 +128,87 @@ class _TransactionFormDialogState extends State<TransactionFormDialog> {
 
   late TransactionKind _kind = widget.initialKind;
 
-  String? _walletId;
+  String? _walletOptionId;
   String? _savingsGoalId;
   String? _budgetExpenseCategoryId;
   DateTime? _date;
 
   bool get _isIncome => _kind == TransactionKind.income;
 
-  bool get _showSavings {
-    return _nameOf(widget.wallets, _walletId).trim().toLowerCase() ==
-        _savingsWalletName.toLowerCase();
-  }
+  bool get _showSavings => _walletOptionId == _savingsWalletOptionId;
 
   bool get _showBudgetExpenseCategory => !_isIncome && !_showSavings;
 
-  String? get _defaultWalletId {
-    for (final option in widget.wallets) {
-      if (option.name.trim().toLowerCase() == 'budget bulanan') {
-        return option.id;
-      }
-    }
+  String? _findWalletId(Set<String> acceptedNames) {
+    for (final wallet in widget.wallets) {
+      final normalizedName = wallet.name.trim().toLowerCase();
 
-    return widget.wallets.isEmpty ? null : widget.wallets.first.id;
-  }
+      if (!acceptedNames.contains(normalizedName)) continue;
 
-  String? get _defaultSavingsGoalId {
-    return widget.savingsGoals.isEmpty
-        ? null
-        : widget.savingsGoals.first.id;
-  }
-
-  String? get _defaultBudgetExpenseCategoryId {
-    for (final option in widget.budgetExpenseCategories) {
-      if (option.id.trim().isNotEmpty) return option.id;
+      final id = wallet.id.trim();
+      if (id.isNotEmpty) return id;
     }
 
     return null;
   }
 
-  String _nameOf(List<FormOption> list, String? id) {
-    for (final option in list) {
-      if (option.id == id) return option.name;
+  List<_WalletChoice> get _walletChoices {
+    return [
+      _WalletChoice(
+        optionId: _budgetWalletOptionId,
+        name: 'Budget Bulanan',
+        walletId: _findWalletId(const {'budget bulanan'}),
+      ),
+      _WalletChoice(
+        optionId: _savingsWalletOptionId,
+        name: 'Tabungan',
+        // "Main Tabungan" juga dikenali jika nama tersebut dikirim API.
+        walletId: _findWalletId(const {'tabungan', 'main tabungan'}),
+      ),
+    ];
+  }
+
+  List<_SelectOption> get _walletSelectOptions {
+    return [
+      for (final choice in _walletChoices)
+        _SelectOption(
+          id: choice.optionId,
+          name: choice.name,
+          enabled: choice.walletId != null,
+          helperText: choice.walletId == null ? 'Belum tersedia' : null,
+        ),
+    ];
+  }
+
+  bool get _hasAvailableWallet {
+    return _walletChoices.any((choice) => choice.walletId != null);
+  }
+
+  String? get _defaultWalletOptionId {
+    for (final choice in _walletChoices) {
+      if (choice.optionId == _budgetWalletOptionId &&
+          choice.walletId != null) {
+        return choice.optionId;
+      }
     }
 
-    return '';
+    return null;
+  }
+
+  String? get _defaultSavingsGoalId {
+    return widget.savingsGoals.isEmpty ? null : widget.savingsGoals.first.id;
+  }
+
+  /// Jangan memilih kategori Budget otomatis.
+  /// Pengguna harus memilih kategori pengeluaran sendiri.
+  String? get _defaultBudgetExpenseCategoryId => null;
+
+  _WalletChoice? _walletChoiceOf(String? optionId) {
+    for (final choice in _walletChoices) {
+      if (choice.optionId == optionId) return choice;
+    }
+
+    return null;
   }
 
   FormOption? _optionOf(List<FormOption> list, String? id) {
@@ -150,7 +227,8 @@ class _TransactionFormDialogState extends State<TransactionFormDialog> {
   void initState() {
     super.initState();
 
-    _walletId = _defaultWalletId;
+    // Tidak memakai wallet lain sebagai fallback.
+    _walletOptionId = _defaultWalletOptionId;
 
     if (_showSavings) {
       _savingsGoalId = _defaultSavingsGoalId;
@@ -175,11 +253,9 @@ class _TransactionFormDialogState extends State<TransactionFormDialog> {
 
     setState(() {
       _kind = kind;
-      _walletId = _defaultWalletId;
+      _walletOptionId = _defaultWalletOptionId;
 
-      _savingsGoalId = _showSavings
-          ? _defaultSavingsGoalId
-          : null;
+      _savingsGoalId = _showSavings ? _defaultSavingsGoalId : null;
 
       _budgetExpenseCategoryId = _showBudgetExpenseCategory
           ? _defaultBudgetExpenseCategoryId
@@ -188,12 +264,17 @@ class _TransactionFormDialogState extends State<TransactionFormDialog> {
   }
 
   void _selectWallet(String? value) {
-    setState(() {
-      _walletId = value;
+    if (value != null) {
+      final choice = _walletChoiceOf(value);
 
-      _savingsGoalId = _showSavings
-          ? _defaultSavingsGoalId
-          : null;
+      // Jangan izinkan memilih opsi yang tidak memiliki ID dari API.
+      if (choice == null || choice.walletId == null) return;
+    }
+
+    setState(() {
+      _walletOptionId = value;
+
+      _savingsGoalId = _showSavings ? _defaultSavingsGoalId : null;
 
       _budgetExpenseCategoryId = _showBudgetExpenseCategory
           ? _defaultBudgetExpenseCategoryId
@@ -213,59 +294,53 @@ class _TransactionFormDialogState extends State<TransactionFormDialog> {
   }
 
   Future<void> _pickDate() async {
-    final now = DateTime.now();
-
-    final picked = await showDatePicker(
+    final picked = await showAppDatePicker(
       context: context,
-      initialDate: _date ?? now,
+      initialDate: _date ?? DateTime.now(),
       firstDate: DateTime(2000),
       lastDate: DateTime(2100),
-      builder: (context, child) {
-        return Theme(
-          data: Theme.of(context).copyWith(
-            colorScheme: const ColorScheme.light(
-              primary: AppColors.primary,
-            ),
-          ),
-          child: child!,
-        );
-      },
     );
 
     if (picked == null || !mounted) return;
 
+    final selectedDate = DateTime(
+      picked.year,
+      picked.month,
+      picked.day,
+    );
+
     setState(() {
-      _date = picked;
-      _dateC.text =
-          '${picked.day.toString().padLeft(2, '0')}/'
-          '${picked.month.toString().padLeft(2, '0')}/'
-          '${picked.year}';
+      _date = selectedDate;
+      _dateC.text = formatAppDate(selectedDate);
     });
   }
 
   void _submit() {
     if (!(_formKey.currentState?.validate() ?? false)) return;
 
-    final walletId = _walletId;
+    final walletChoice = _walletChoiceOf(_walletOptionId);
+    final walletId = walletChoice?.walletId;
     final date = _date;
 
-    if (walletId == null || walletId.trim().isEmpty || date == null) {
+    if (walletChoice == null ||
+        walletId == null ||
+        walletId.trim().isEmpty ||
+        date == null) {
       return;
     }
 
-    final walletName = _nameOf(widget.wallets, walletId);
+    final walletName = walletChoice.name;
     final note = _noteC.text.trim();
 
     String category;
     String categoryId;
 
     if (_isIncome) {
-      // Pemasukan ke Budget atau Tabungan.
+      // Pemasukan ke Budget Bulanan atau Tabungan.
       category = walletName;
       categoryId = widget.incomeCategoryId.trim();
     } else if (_showSavings) {
-      // Pengeluaran dari Tabungan: target tabungan tetap dikirim
-      // lewat savings_goal_id.
+      // Pengeluaran dari Tabungan: target tetap dikirim lewat savings_goal_id.
       final goal = _optionOf(widget.savingsGoals, _savingsGoalId);
 
       if (goal == null) return;
@@ -273,8 +348,7 @@ class _TransactionFormDialogState extends State<TransactionFormDialog> {
       category = goal.name;
       categoryId = widget.savingsExpenseCategoryId.trim();
     } else {
-      // Pengeluaran dari Budget: gunakan category_id katalog
-      // dari kategori Budget yang dipilih.
+      // Pengeluaran dari Budget memakai category_id kategori Budget terpilih.
       final budgetCategory = _optionOf(
         widget.budgetExpenseCategories,
         _budgetExpenseCategoryId,
@@ -342,13 +416,11 @@ class _TransactionFormDialogState extends State<TransactionFormDialog> {
                   ),
                 ),
                 const SizedBox(height: 12),
-
                 _KindToggle(
                   kind: _kind,
                   onChanged: _setKind,
                 ),
                 const SizedBox(height: 12),
-
                 _Field(
                   label: 'Nominal Transaksi',
                   required: true,
@@ -382,7 +454,6 @@ class _TransactionFormDialogState extends State<TransactionFormDialog> {
                   ),
                 ),
                 const SizedBox(height: 6),
-
                 Wrap(
                   spacing: 6,
                   runSpacing: 6,
@@ -396,7 +467,6 @@ class _TransactionFormDialogState extends State<TransactionFormDialog> {
                   ],
                 ),
                 const SizedBox(height: 12),
-
                 _Field(
                   label: _isIncome ? 'Pemasukan' : 'Pengeluaran',
                   required: true,
@@ -416,10 +486,8 @@ class _TransactionFormDialogState extends State<TransactionFormDialog> {
                   ),
                 ),
                 const SizedBox(height: 12),
-
                 _buildDropdowns(),
                 const SizedBox(height: 12),
-
                 _Field(
                   label: 'Tanggal Transaksi',
                   required: true,
@@ -445,7 +513,6 @@ class _TransactionFormDialogState extends State<TransactionFormDialog> {
                   ),
                 ),
                 const SizedBox(height: 12),
-
                 _Field(
                   label: 'Tambah Catatan (Opsional)',
                   child: TextFormField(
@@ -460,7 +527,6 @@ class _TransactionFormDialogState extends State<TransactionFormDialog> {
                   ),
                 ),
                 const SizedBox(height: 16),
-
                 SizedBox(
                   height: 44,
                   child: ElevatedButton(
@@ -483,7 +549,6 @@ class _TransactionFormDialogState extends State<TransactionFormDialog> {
                   ),
                 ),
                 const SizedBox(height: 8),
-
                 const Text(
                   'Data otomatis memengaruhi saldo dan budget sesuai sumber transaksi.',
                   textAlign: TextAlign.center,
@@ -507,14 +572,29 @@ class _TransactionFormDialogState extends State<TransactionFormDialog> {
         _Field(
           label: _isIncome ? 'Kategori' : 'Sumber Pengeluaran',
           required: true,
-          child: _TransactionSelect(
-            key: ValueKey('wallet-$_kind-$_walletId'),
-            value: _walletId,
-            items: widget.wallets,
-            onChanged: _selectWallet,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _TransactionSelect(
+                key: ValueKey('wallet-$_kind-$_walletOptionId'),
+                value: _walletOptionId,
+                items: _walletSelectOptions,
+                onChanged: _selectWallet,
+              ),
+              if (!_hasAvailableWallet)
+                const Padding(
+                  padding: EdgeInsets.only(top: 5, left: 12),
+                  child: Text(
+                    'Wallet Budget Bulanan atau Tabungan belum tersedia di API.',
+                    style: TextStyle(
+                      fontSize: 9,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ),
+            ],
           ),
         ),
-
         if (_showSavings) ...[
           const SizedBox(height: 12),
           _Field(
@@ -523,7 +603,7 @@ class _TransactionFormDialogState extends State<TransactionFormDialog> {
             child: _TransactionSelect(
               key: ValueKey('savings-goal-$_kind-$_savingsGoalId'),
               value: _savingsGoalId,
-              items: widget.savingsGoals,
+              items: _toSelectOptions(widget.savingsGoals),
               onChanged: (value) {
                 setState(() => _savingsGoalId = value);
               },
@@ -539,7 +619,7 @@ class _TransactionFormDialogState extends State<TransactionFormDialog> {
                 'budget-category-$_budgetExpenseCategoryId',
               ),
               value: _budgetExpenseCategoryId,
-              items: widget.budgetExpenseCategories,
+              items: _toSelectOptions(widget.budgetExpenseCategories),
               onChanged: (value) {
                 setState(() => _budgetExpenseCategoryId = value);
               },
@@ -560,7 +640,7 @@ class _TransactionSelect extends StatefulWidget {
   });
 
   final String? value;
-  final List<FormOption> items;
+  final List<_SelectOption> items;
   final ValueChanged<String?> onChanged;
 
   @override
@@ -594,11 +674,14 @@ class _TransactionSelectState extends State<_TransactionSelect> {
       initialValue: widget.value,
       autovalidateMode: AutovalidateMode.onUserInteraction,
       validator: (selected) {
-        final exists = widget.items.any((item) => item.id == selected);
+        final exists = widget.items.any(
+          (item) => item.id == selected && item.enabled,
+        );
+
         return exists ? null : 'Wajib dipilih';
       },
       builder: (field) {
-        FormOption? selectedOption;
+        _SelectOption? selectedOption;
 
         for (final option in widget.items) {
           if (option.id == field.value) {
@@ -735,6 +818,8 @@ class _TransactionSelectState extends State<_TransactionSelect> {
                                 ),
                                 child: _TransactionSelectOption(
                                   label: widget.items[i].name,
+                                  helperText: widget.items[i].helperText,
+                                  enabled: widget.items[i].enabled,
                                   selected:
                                       widget.items[i].id == field.value,
                                   onTap: () {
@@ -761,19 +846,29 @@ class _TransactionSelectOption extends StatelessWidget {
   const _TransactionSelectOption({
     required this.label,
     required this.selected,
+    required this.enabled,
     required this.onTap,
+    this.helperText,
   });
 
   final String label;
   final bool selected;
+  final bool enabled;
+  final String? helperText;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
+    final textColor = !enabled
+        ? AppColors.textSecondary
+        : selected
+            ? const Color(0xFF164D39)
+            : const Color(0xFF777777);
+
     return Material(
       color: Colors.transparent,
       child: InkWell(
-        onTap: onTap,
+        onTap: enabled ? onTap : null,
         borderRadius: BorderRadius.circular(8),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 150),
@@ -782,20 +877,36 @@ class _TransactionSelectOption extends StatelessWidget {
           alignment: Alignment.centerLeft,
           padding: const EdgeInsets.symmetric(horizontal: 9),
           decoration: BoxDecoration(
-            color: selected ? const Color(0xFFE7F4E8) : Colors.transparent,
+            color: selected
+                ? const Color(0xFFE7F4E8)
+                : Colors.transparent,
             borderRadius: BorderRadius.circular(7),
           ),
-          child: Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-              color: selected
-                  ? const Color(0xFF164D39)
-                  : const Color(0xFF777777),
-            ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                    color: textColor,
+                  ),
+                ),
+              ),
+              if (helperText != null) ...[
+                const SizedBox(width: 6),
+                Text(
+                  helperText!,
+                  style: const TextStyle(
+                    fontSize: 9,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ],
+            ],
           ),
         ),
       ),

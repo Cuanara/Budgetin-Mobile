@@ -294,20 +294,24 @@ class _AddCategoryButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return Align(
       alignment: Alignment.centerRight,
-      child: SizedBox(
-        height: 34,
-        child: ElevatedButton(
-          onPressed: onTap,
-          style: ElevatedButton.styleFrom(
-            backgroundColor: AppColors.primary,
-            foregroundColor: Colors.white,
-            elevation: 0,
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            shape: const StadiumBorder(),
+      child: ElevatedButton.icon(
+        onPressed: onTap,
+        icon: const Icon(Icons.add, size: 16),
+        label: const Text(
+          'Tambah kategori',
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
           ),
-          child: const Text(
-            '+ Tambah kategori',
-            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+        ),
+        style: ElevatedButton.styleFrom(
+          backgroundColor: AppColors.primary,
+          foregroundColor: Colors.white,
+          elevation: 0,
+          shape: const StadiumBorder(),
+          padding: const EdgeInsets.symmetric(
+            horizontal: 18,
+            vertical: 12,
           ),
         ),
       ),

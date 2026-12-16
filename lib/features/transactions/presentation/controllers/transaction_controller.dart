@@ -134,6 +134,10 @@ class TransactionController extends GetxController {
         );
       }
 
+      if (Get.isRegistered<SavingsController>()) {
+        await Get.find<SavingsController>().load(silent: true);
+      }
+
       // Budget dihitung ulang dari data GET /budgets dan GET /wallets.
       if (Get.isRegistered<BudgetController>()) {
         await _refreshSafely(

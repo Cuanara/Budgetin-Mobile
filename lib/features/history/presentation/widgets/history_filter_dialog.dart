@@ -1,7 +1,7 @@
+import 'package:budgetin_mobile/core/utils/app_date_picker.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
-import '../../../../core/utils/date_format_id.dart';
 
 class HistoryFilterResult {
   const HistoryFilterResult({this.from, this.to, this.category});
@@ -55,26 +55,24 @@ class _FilterDialogState extends State<_FilterDialog> {
   String? _error;
 
   Future<void> _pick(bool isFrom) async {
-    final initial = (isFrom ? _from : _to) ?? DateTime.now();
-    final picked = await showDatePicker(
+    final picked = await showAppDatePicker(
       context: context,
-      initialDate: initial,
+      initialDate: (isFrom ? _from : _to) ?? DateTime.now(),
       firstDate: DateTime(2000),
       lastDate: DateTime(2100),
-      builder: (c, child) => Theme(
-        data: Theme.of(c).copyWith(
-          colorScheme: const ColorScheme.light(primary: AppColors.primary),
-        ),
-        child: child!,
-      ),
     );
-    if (picked == null) return;
+
+    if (picked == null || !mounted) return;
+
+    final selectedDate = DateTime(picked.year, picked.month, picked.day);
+
     setState(() {
       if (isFrom) {
-        _from = picked;
+        _from = selectedDate;
       } else {
-        _to = picked;
+        _to = selectedDate;
       }
+
       _error = null;
     });
   }
@@ -84,15 +82,17 @@ class _FilterDialogState extends State<_FilterDialog> {
       setState(() => _error = 'Tanggal awal tidak boleh setelah tanggal akhir');
       return;
     }
-    Navigator.of(context).pop(
-      HistoryFilterResult(from: _from, to: _to, category: _category),
-    );
+    Navigator.of(context)
+        .pop(HistoryFilterResult(from: _from, to: _to, category: _category));
   }
 
   @override
   Widget build(BuildContext context) {
     // Kategori yang sedang dipilih tetap ada di daftar
-    final cats = {...widget.categories, if (_category != null) _category!}.toList();
+    final cats = {
+      ...widget.categories,
+      if (_category != null) _category!,
+    }.toList();
 
     return Dialog(
       backgroundColor: Colors.white,
@@ -129,13 +129,18 @@ class _FilterDialogState extends State<_FilterDialog> {
                 borderRadius: BorderRadius.circular(10),
                 dropdownColor: Colors.white,
                 icon: const Icon(Icons.keyboard_arrow_down, size: 18),
-                style: const TextStyle(fontSize: 12, color: AppColors.textPrimary),
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: AppColors.textPrimary,
+                ),
                 decoration: InputDecoration(
                   filled: true,
                   fillColor: AppColors.fieldFill,
                   isDense: true,
-                  contentPadding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 12,
+                  ),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(10),
                     borderSide: BorderSide.none,
@@ -156,7 +161,10 @@ class _FilterDialogState extends State<_FilterDialog> {
                   padding: const EdgeInsets.only(top: 8),
                   child: Text(
                     _error!,
-                    style: const TextStyle(fontSize: 10, color: AppColors.expense),
+                    style: const TextStyle(
+                      fontSize: 10,
+                      color: AppColors.expense,
+                    ),
                   ),
                 ),
               const SizedBox(height: 18),
@@ -220,16 +228,16 @@ class _Label extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(bottom: 4),
-        child: Text(
-          text,
-          style: const TextStyle(
-            fontSize: 10,
-            fontWeight: FontWeight.w500,
-            color: AppColors.textPrimary,
-          ),
-        ),
-      );
+    padding: const EdgeInsets.only(bottom: 4),
+    child: Text(
+      text,
+      style: const TextStyle(
+        fontSize: 10,
+        fontWeight: FontWeight.w500,
+        color: AppColors.textPrimary,
+      ),
+    ),
+  );
 }
 
 class _DateField extends StatelessWidget {
@@ -253,7 +261,7 @@ class _DateField extends StatelessWidget {
           children: [
             Expanded(
               child: Text(
-                value == null ? 'Pilih tanggal' : formatDate(value!),
+                value == null ? 'DD/MM/YYYY' : formatAppDate(value!),
                 style: TextStyle(
                   fontSize: 12,
                   color: value == null
