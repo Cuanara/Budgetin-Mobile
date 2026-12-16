@@ -7,7 +7,6 @@ import '../../../../core/usecase/usecase.dart';
 import '../../domain/entities/savings_target.dart';
 import '../../domain/usecases/add_savings_target_usecase.dart';
 import '../../domain/usecases/add_wishlist_to_savings_usecase.dart';
-import '../../domain/usecases/deposit_savings_usecase.dart';
 import '../../domain/usecases/get_savings_usecase.dart';
 
 /// Chip filter di halaman "Target Tabungan".
@@ -17,16 +16,10 @@ enum SavingsFilter { all, active, achieved }
 enum SavingsSort { original, progressHigh, progressLow, nameAz, targetHigh }
 
 class SavingsController extends GetxController {
-  SavingsController(
-    this._get,
-    this._addTarget,
-    this._deposit,
-    this._addWishlist,
-  );
+   SavingsController(this._get, this._addTarget, this._addWishlist);
 
   final GetSavingsUseCase _get;
   final AddSavingsTargetUseCase _addTarget;
-  final DepositSavingsUseCase _deposit;
   final AddWishlistToSavingsUseCase _addWishlist;
 
   final balance = 0.obs;
@@ -187,20 +180,34 @@ class SavingsController extends GetxController {
 
   /// id terisi kalau berhasil, error terisi kalau gagal.
   Future<({String? id, String? error})> addTarget(
-    String name,
-    int? target,
-  ) async {
-    final result = await _addTarget(AddTargetParams(name, target));
-    String? id;
-    String? error;
-    result.fold((f) => error = f.message, (v) => id = v);
-    if (error != null) return (id: null, error: error);
-    await load(silent: true);
-    return (id: id, error: null);
+  String name,
+  int? target, {
+  DateTime? targetDate,
+}) async {
+  final result = await _addTarget(
+    AddTargetParams(
+      name,
+      target,
+      targetDate: targetDate,
+    ),
+  );
+
+  String? id;
+  String? error;
+
+  result.fold(
+    (failure) => error = failure.message,
+    (value) => id = value,
+  );
+
+  if (error != null) {
+    return (id: null, error: error);
   }
 
-  Future<String?> deposit(String targetId, int amount) =>
-      _run(() => _deposit(DepositParams(targetId, amount)));
+  await load(silent: true);
+
+  return (id: id, error: null);
+}
 
   /// Dipakai halaman Wishlist saat "Pindahkan Ke Wishlist Tabungan".
   Future<String?> addWishlist({
@@ -215,7 +222,7 @@ class SavingsController extends GetxController {
           WishlistToSavingsParams(
             id: id,
             name: name,
-            target: target,
+            target: target, 
             saved: saved,
             link: link,
           ),

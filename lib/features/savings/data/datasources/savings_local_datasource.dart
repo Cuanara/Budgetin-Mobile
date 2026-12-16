@@ -6,7 +6,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/savings_model.dart';
 import 'savings_remote_datasource.dart';
 
-/// Tabungan disimpan permanen di perangkat. Dipakai selama slicing.
+/// Tabungan disimpan permanen di perangkat.
+/// Dipakai untuk mode lokal/slicing.
 class SavingsLocalDataSource implements SavingsRemoteDataSource {
   SavingsLocalDataSource(this.prefs);
 
@@ -16,11 +17,13 @@ class SavingsLocalDataSource implements SavingsRemoteDataSource {
 
   SavingsOverviewModel _read() {
     final raw = prefs.getString(_key);
+
     if (raw == null) {
       final seed = _seed();
       _write(seed);
       return seed;
     }
+
     return SavingsOverviewModel.fromJson(
       jsonDecode(raw) as Map<String, dynamic>,
     );
@@ -79,14 +82,23 @@ class SavingsLocalDataSource implements SavingsRemoteDataSource {
   @override
   Future<SavingsOverviewModel> getOverview() async {
     await Future<void>.delayed(const Duration(milliseconds: 200));
+
     final data = _read();
     debugPrint('✅ [LOCAL] savings getOverview: ${data.targets.length} target');
+
     return data;
   }
 
   @override
-  Future<String> addTarget(String name, int? target) async {
+  Future<String> addTarget(
+    String name,
+    int? target, {
+    DateTime? targetDate,
+  }) async {
+    // targetDate tidak disimpan oleh datasource lokal.
+    // Parameter ini ada supaya signature cocok dengan interface remote.
     await Future<void>.delayed(const Duration(milliseconds: 200));
+
     final data = _read();
     final id = DateTime.now().millisecondsSinceEpoch.toString();
 
@@ -94,33 +106,49 @@ class SavingsLocalDataSource implements SavingsRemoteDataSource {
       SavingsOverviewModel(
         balance: data.balance,
         targets: [
-          ...data.targets.where((t) => !t.isWishlist),
-          SavingsTargetModel(id: id, name: name, saved: 0, target: target),
-          ...data.targets.where((t) => t.isWishlist),
+          ...data.targets.where((target) => !target.isWishlist),
+          SavingsTargetModel(
+            id: id,
+            name: name,
+            saved: 0,
+            target: target,
+          ),
+          ...data.targets.where((target) => target.isWishlist),
         ],
       ),
     );
+
     debugPrint('✅ [LOCAL] savings addTarget: "$name"');
+
     return id;
   }
 
   @override
   Future<void> deposit(String targetId, int amount) async {
     await Future<void>.delayed(const Duration(milliseconds: 300));
+
     final data = _read();
 
-    if (amount <= 0) throw Exception('Nominal setoran tidak valid');
-    if (amount > data.balance) throw Exception('Saldo tidak cukup');
+    if (amount <= 0) {
+      throw Exception('Nominal setoran tidak valid');
+    }
+
+    if (amount > data.balance) {
+      throw Exception('Saldo tidak cukup');
+    }
 
     await _write(
       SavingsOverviewModel(
         balance: data.balance - amount,
         targets: [
-          for (final t in data.targets)
-            t.id == targetId ? t.copyWith(saved: t.saved + amount) : t,
+          for (final target in data.targets)
+            target.id == targetId
+                ? target.copyWith(saved: target.saved + amount)
+                : target,
         ],
       ),
     );
+
     debugPrint('✅ [LOCAL] savings deposit: $amount -> $targetId');
   }
 
@@ -133,8 +161,11 @@ class SavingsLocalDataSource implements SavingsRemoteDataSource {
     String? link,
   }) async {
     final data = _read();
-    final wid = 'w-$id';
-    if (data.targets.any((t) => t.id == wid)) return; // sudah ada
+    final wishlistId = 'w-$id';
+
+    if (data.targets.any((target) => target.id == wishlistId)) {
+      return;
+    }
 
     await _write(
       SavingsOverviewModel(
@@ -142,7 +173,7 @@ class SavingsLocalDataSource implements SavingsRemoteDataSource {
         targets: [
           ...data.targets,
           SavingsTargetModel(
-            id: wid,
+            id: wishlistId,
             name: name,
             saved: saved,
             target: target,
@@ -152,6 +183,7 @@ class SavingsLocalDataSource implements SavingsRemoteDataSource {
         ],
       ),
     );
+
     debugPrint('✅ [LOCAL] savings wishlist dipindah: "$name"');
   }
 }

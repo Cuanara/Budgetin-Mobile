@@ -82,23 +82,22 @@ class _DepositDialogState extends State<_DepositDialog> {
   }
 
   void _submit() {
-    if (_target == null) {
-      setState(() => _error = 'Pilih target tujuan');
-      return;
-    }
-    if (_amount <= 0) {
-      setState(() => _error = 'Jumlah setoran wajib diisi');
-      return;
-    }
-    if (_amount > widget.balance) {
-      setState(() {
-        _insufficient = true;
-        _error = null;
-      });
-      return;
-    }
-    Navigator.of(context).pop(DepositRequest(_target!.id, _amount));
+  if (_target == null) {
+    setState(() => _error = 'Pilih target tujuan');
+    return;
   }
+
+  if (_amount <= 0) {
+    setState(() => _error = 'Jumlah setoran wajib diisi');
+    return;
+  }
+
+  // Saldo divalidasi API. Saldo 0 di aplikasi saat ini bukan sumber
+  // saldo wallet yang terverifikasi.
+  Navigator.of(context).pop(
+    DepositRequest(_target!.id, _amount),
+  );
+}
 
   @override
   Widget build(BuildContext context) {
@@ -185,24 +184,13 @@ class _DepositDialogState extends State<_DepositDialog> {
           ],
         ),
         const SizedBox(height: 8),
-        Text.rich(
-          TextSpan(
-            text: 'Saldo tersedia: ',
-            style: const TextStyle(
-              fontSize: 10,
-              color: AppColors.textSecondary,
-            ),
-            children: [
-              TextSpan(
-                text: Formatter.rupiah(widget.balance, dot: true),
-                style: const TextStyle(
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.textPrimary,
-                ),
-              ),
-            ],
-          ),
-        ),
+       const Text(
+  'Saldo wallet akan divalidasi oleh server saat setoran diproses.',
+  style: TextStyle(
+    fontSize: 10,
+    color: AppColors.textSecondary,
+  ),
+),
         if (_error != null)
           Padding(
             padding: const EdgeInsets.only(top: 6),

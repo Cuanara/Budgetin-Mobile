@@ -6,10 +6,11 @@ import '../entities/savings_overview.dart';
 abstract class SavingsRepository {
   Future<Either<Failure, SavingsOverview>> getOverview();
 
-  /// Mengembalikan id target baru.
-  Future<Either<Failure, String>> addTarget(String name, int? target);
-
-  Future<Either<Failure, Unit>> deposit(String targetId, int amount);
+  Future<Either<Failure, String>> addTarget(
+    String name,
+    int? target, {
+    DateTime? targetDate,
+  });
 
   Future<Either<Failure, Unit>> addWishlistTarget({
     required String id,
