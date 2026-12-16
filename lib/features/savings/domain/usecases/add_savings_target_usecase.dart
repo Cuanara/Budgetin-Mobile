@@ -1,22 +1,30 @@
 import 'package:dartz/dartz.dart' show Either;
 
 import '../../../../core/errors/failure.dart';
-import '../../../../core/usecase/usecase.dart';
 import '../repositories/savings_repository.dart';
 
+class AddSavingsTargetUseCase {
+  AddSavingsTargetUseCase(this._repository);
+
+  final SavingsRepository _repository;
+
+  Future<Either<Failure, String>> call(AddTargetParams params) {
+    return _repository.addTarget(
+      params.name,
+      params.target,
+      targetDate: params.targetDate,
+    );
+  }
+}
+
 class AddTargetParams {
-  const AddTargetParams(this.name, this.target);
+  const AddTargetParams(
+    this.name,
+    this.target, {
+    this.targetDate,
+  });
 
   final String name;
   final int? target;
-}
-
-class AddSavingsTargetUseCase implements UseCase<String, AddTargetParams> {
-  AddSavingsTargetUseCase(this.repository);
-
-  final SavingsRepository repository;
-
-  @override
-  Future<Either<Failure, String>> call(AddTargetParams p) =>
-      repository.addTarget(p.name, p.target);
+  final DateTime? targetDate;
 }

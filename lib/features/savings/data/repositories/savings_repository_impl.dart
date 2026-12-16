@@ -17,16 +17,14 @@ class SavingsRepositoryImpl implements SavingsRepository {
   }
 
   @override
-  Future<Either<Failure, String>> addTarget(String name, int? target) {
-    return guardCall(() => remote.addTarget(name, target));
-  }
-
-  @override
-  Future<Either<Failure, Unit>> deposit(String targetId, int amount) {
-    return guardCall(() async {
-      await remote.deposit(targetId, amount);
-      return unit;
-    });
+  Future<Either<Failure, String>> addTarget(
+    String name,
+    int? target, {
+    DateTime? targetDate,
+  }) {
+    return guardCall(
+      () => remote.addTarget(name, target, targetDate: targetDate),
+    );
   }
 
   @override

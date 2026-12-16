@@ -14,8 +14,6 @@ import '../../../profile/presentation/widgets/account_menu_button.dart';
 import '../../domain/entities/savings_target.dart';
 import '../controllers/savings_controller.dart';
 import '../widgets/add_target_dialog.dart';
-import '../widgets/deposit_dialog.dart';
-import '../widgets/deposit_success_dialog.dart';
 import '../widgets/savings_rows.dart';
 import '../widgets/savings_wishlist_item_card.dart';
 
@@ -31,40 +29,19 @@ class SavingsScreen extends GetView<SavingsController> {
     );
     if (r == null) return;
 
-    final res = await controller.addTarget(r.name, r.target);
+    final res = await controller.addTarget(
+      r.name,
+      r.target,
+      targetDate: r.targetDate,
+    );
+
     if (res.error != null) {
       AppToast.error(res.error!);
       return;
     }
 
-    if (!context.mounted) return;
-    await _openDeposit(context, targetId: res.id);
-  }
-
-  Future<void> _openDeposit(BuildContext context, {String? targetId}) async {
-    if (controller.targets.isEmpty) {
-      AppToast.error('Buat target dulu sebelum menyetor');
-      return;
-    }
-
-    final req = await showDepositDialog(
-      context,
-      targets: controller.targets.toList(),
-      balance: controller.balance.value,
-      initialTargetId: targetId,
-    );
-    if (req == null) return;
-
-    final error = await controller.deposit(req.targetId, req.amount);
-    if (error != null) {
-      AppToast.error(error);
-      return;
-    }
-
-    final t = controller.byId(req.targetId);
-    if (t == null || !context.mounted) return;
-
-    await showDepositSuccessDialog(context, target: t, amount: req.amount);
+    // Kembali ke halaman Tabungan, daftar sudah dimuat ulang.
+    AppToast.success('Target "${r.name}" ditambahkan');
   }
 
   Future<void> _openLink(SavingsTarget target) async {
@@ -175,7 +152,7 @@ class SavingsScreen extends GetView<SavingsController> {
                           onPressed: () => _openAddTarget(context),
                           icon: const Icon(Icons.add, size: 16),
                           label: const Text(
-                            'Tambah target',
+                            'Tambah Target',
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w700,
@@ -206,7 +183,6 @@ class SavingsScreen extends GetView<SavingsController> {
                             Expanded(
                               child: _BalanceCard(
                                 balance: controller.balance.value,
-                                onDeposit: () => _openDeposit(context),
                               ),
                             ),
                             const SizedBox(width: 12),
@@ -534,10 +510,9 @@ class _TotalCard extends StatelessWidget {
 }
 
 class _BalanceCard extends StatelessWidget {
-  const _BalanceCard({required this.balance, required this.onDeposit});
+  const _BalanceCard({required this.balance});
 
   final int balance;
-  final VoidCallback onDeposit;
 
   @override
   Widget build(BuildContext context) {
@@ -549,33 +524,15 @@ class _BalanceCard extends StatelessWidget {
         children: [
           const Text(
             'Saldo tersedia',
-            style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
+            style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
           Text(
             Formatter.rupiah(balance, dot: true),
             style: const TextStyle(
-              fontSize: 16,
+              fontSize: 18,
               fontWeight: FontWeight.w800,
               color: AppColors.textPrimary,
-            ),
-          ),
-          const SizedBox(height: 10),
-          SizedBox(
-            width: double.infinity,
-            height: 34,
-            child: OutlinedButton(
-              onPressed: onDeposit,
-              style: OutlinedButton.styleFrom(
-                foregroundColor: AppColors.primary,
-                side: const BorderSide(color: AppColors.inputBorder),
-                shape: const StadiumBorder(),
-                padding: EdgeInsets.zero,
-              ),
-              child: const Text(
-                'Setor',
-                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
-              ),
             ),
           ),
         ],
