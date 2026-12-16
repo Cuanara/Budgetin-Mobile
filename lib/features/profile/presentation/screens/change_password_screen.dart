@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/formatter.dart';
+import '../../../../shared/widgets/animated_success_check.dart';
 import '../../../../shared/widgets/app_bottom_nav.dart';
 import '../../../../shared/widgets/app_toast.dart';
 import '../../../../shared/widgets/brand_logo.dart';
@@ -46,9 +49,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
       RegExp(r'[^A-Za-z0-9]').hasMatch(_newPassword);
 
   bool get _passwordMeetsRules =>
-      _hasMinimumLength &&
-      _hasUpperAndLowerCase &&
-      _hasNumberOrSymbol;
+      _hasMinimumLength && _hasUpperAndLowerCase && _hasNumberOrSymbol;
 
   @override
   void initState() {
@@ -72,6 +73,23 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
     super.dispose();
   }
 
+  Future<void> _showPasswordUpdatedDialog() async {
+    if (!mounted) return;
+
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      barrierColor: Colors.black54,
+      builder: (_) => const _PasswordUpdatedDialog(),
+    );
+
+    if (!mounted) return;
+
+    // Tutup halaman Ubah Password dan kembali ke Profile
+    // setelah dialog sukses menutup dirinya sendiri.
+    Get.back<dynamic>(result: true);
+  }
+
   Future<void> _onSave() async {
     final currentPassword = _currentPasswordController.text;
     final newPassword = _newPasswordController.text;
@@ -89,8 +107,8 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
       _confirmPasswordError = confirmation.isEmpty
           ? 'Masukkan konfirmasi password.'
           : confirmation != newPassword
-              ? 'Konfirmasi password tidak sama.'
-              : null;
+          ? 'Konfirmasi password tidak sama.'
+          : null;
     });
 
     if (_currentPasswordError != null ||
@@ -113,9 +131,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
         return;
       }
 
-      // Pop halaman ubah password dan kembali ke halaman Profile.
-      Get.back<dynamic>(result: true);
-      AppToast.success('Password berhasil diperbarui');
+      await _showPasswordUpdatedDialog();
     } catch (_) {
       if (!mounted) return;
       AppToast.error('Gagal mengubah password. Silakan coba lagi.');
@@ -127,8 +143,8 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
     final strengthLabel = _newPassword.isEmpty
         ? 'Belum diisi'
         : _passwordMeetsRules
-            ? 'Memenuhi'
-            : 'Belum memenuhi';
+        ? 'Memenuhi'
+        : 'Belum memenuhi';
 
     return Scaffold(
       bottomNavigationBar: AppBottomNav(
@@ -144,10 +160,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [
-              AppColors.mint,
-              Colors.white,
-            ],
+            colors: [AppColors.mint, Colors.white],
             stops: [0, 0.48],
           ),
         ),
@@ -194,7 +207,6 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                     ],
                   ),
                   const VGap(16),
-
                   Container(
                     padding: const EdgeInsets.all(20),
                     decoration: _cardDecoration(),
@@ -204,8 +216,8 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                         const Text(
                           'Perbarui Password Akun',
                           style: TextStyle(
-                            fontSize: 17,
-                            fontWeight: FontWeight.w800,
+                            fontSize: 18,
+                            fontWeight: FontWeight.w700,
                             color: AppColors.textPrimary,
                           ),
                         ),
@@ -213,7 +225,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                         Text.rich(
                           TextSpan(
                             style: const TextStyle(
-                              fontSize: 12,
+                              fontSize: 14,
                               height: 1.45,
                               color: AppColors.textSecondary,
                             ),
@@ -231,8 +243,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                                 ),
                               ),
                               const TextSpan(
-                                text:
-                                    ' sebelum membuat password baru.',
+                                text: ' sebelum membuat password baru.',
                               ),
                             ],
                           ),
@@ -240,7 +251,6 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                         const SizedBox(height: 14),
                         const Divider(color: AppColors.inputBorder),
                         const VGap(12),
-
                         _PasswordField(
                           label: 'Password Saat Ini',
                           hint: 'Masukkan password saat ini',
@@ -263,7 +273,6 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                           },
                         ),
                         const VGap(14),
-
                         _PasswordField(
                           label: 'Password Baru',
                           hint: 'Buat password baru',
@@ -282,21 +291,20 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                           },
                         ),
                         const SizedBox(height: 8),
-
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             const Text(
                               'Kekuatan password',
                               style: TextStyle(
-                                fontSize: 11,
+                                fontSize: 12,
                                 color: AppColors.textSecondary,
                               ),
                             ),
                             Text(
                               strengthLabel,
                               style: TextStyle(
-                                fontSize: 11,
+                                fontSize: 12,
                                 fontWeight: FontWeight.w700,
                                 color: _passwordMeetsRules
                                     ? AppColors.primary
@@ -305,7 +313,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                             ),
                           ],
                         ),
-                        const SizedBox(height: 8),
+                        const SizedBox(height: 12),
                         _PasswordRule(
                           text: 'Minimal 8 karakter',
                           isMet: _hasMinimumLength,
@@ -319,7 +327,6 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                           isMet: _hasNumberOrSymbol,
                         ),
                         const VGap(14),
-
                         _PasswordField(
                           label: 'Konfirmasi Password Baru',
                           hint: 'Ulangi password baru',
@@ -343,7 +350,6 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                         const SizedBox(height: 18),
                         const Divider(color: AppColors.inputBorder),
                         const SizedBox(height: 14),
-
                         Row(
                           children: [
                             Expanded(
@@ -366,16 +372,15 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                             Expanded(
                               flex: 2,
                               child: Obx(() {
-                                final isSaving = _profileController
-                                    .isChangingPassword.value;
+                                final isSaving =
+                                    _profileController.isChangingPassword.value;
 
                                 return ElevatedButton(
                                   onPressed: isSaving ? null : _onSave,
                                   style: ElevatedButton.styleFrom(
                                     backgroundColor: AppColors.primary,
                                     foregroundColor: Colors.white,
-                                    disabledBackgroundColor:
-                                        AppColors.primary,
+                                    disabledBackgroundColor: AppColors.primary,
                                     disabledForegroundColor: Colors.white,
                                     elevation: 0,
                                     shape: const StadiumBorder(),
@@ -432,6 +437,81 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
   }
 }
 
+class _PasswordUpdatedDialog extends StatefulWidget {
+  const _PasswordUpdatedDialog();
+
+  @override
+  State<_PasswordUpdatedDialog> createState() => _PasswordUpdatedDialogState();
+}
+
+class _PasswordUpdatedDialogState extends State<_PasswordUpdatedDialog> {
+  Timer? _dismissTimer;
+
+  @override
+  void initState() {
+    super.initState();
+
+    // Dialog tampil selama 3 detik, lalu tertutup otomatis.
+    _dismissTimer = Timer(const Duration(seconds: 3), () {
+      if (!mounted) return;
+      Navigator.of(context, rootNavigator: true).pop();
+    });
+  }
+
+  @override
+  void dispose() {
+    _dismissTimer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Dialog(
+      backgroundColor: Colors.transparent,
+      elevation: 0,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 440),
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.fromLTRB(24, 40, 24, 40),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(32),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const AnimatedSuccessCheck(
+                size: 80,
+                color: AppColors.success,
+                startDelay: Duration(milliseconds: 200),
+              ),
+              const SizedBox(height: 20),
+              const Text(
+                'Password Berhasil\nDiperbarui',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 24,
+                  height: 1.15,
+                  fontWeight: FontWeight.w400,
+                  color: Colors.black,
+                ),
+              ),
+              const SizedBox(height: 12),
+              const Text(
+                'Password baru berhasil disimpan',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 15, color: Color(0xFF222222)),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _PasswordField extends StatelessWidget {
   const _PasswordField({
     required this.label,
@@ -459,7 +539,7 @@ class _PasswordField extends StatelessWidget {
         Text(
           label,
           style: const TextStyle(
-            fontSize: 12,
+            fontSize: 13,
             fontWeight: FontWeight.w700,
             color: AppColors.textPrimary,
           ),
@@ -471,6 +551,7 @@ class _PasswordField extends StatelessWidget {
           autocorrect: false,
           enableSuggestions: false,
           onChanged: onChanged,
+          style: const TextStyle(fontSize: 12, color: AppColors.textPrimary),
           decoration: InputDecoration(
             hintText: hint,
             errorText: errorText,
@@ -495,15 +576,15 @@ class _PasswordField extends StatelessWidget {
               ),
             ),
             border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(13),
+              borderRadius: BorderRadius.circular(50),
               borderSide: BorderSide.none,
             ),
             enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(13),
+              borderRadius: BorderRadius.circular(50),
               borderSide: BorderSide.none,
             ),
             focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(13),
+              borderRadius: BorderRadius.circular(50),
               borderSide: const BorderSide(color: AppColors.primary),
             ),
           ),
@@ -514,10 +595,7 @@ class _PasswordField extends StatelessWidget {
 }
 
 class _PasswordRule extends StatelessWidget {
-  const _PasswordRule({
-    required this.text,
-    required this.isMet,
-  });
+  const _PasswordRule({required this.text, required this.isMet});
 
   final String text;
   final bool isMet;
@@ -537,7 +615,7 @@ class _PasswordRule extends StatelessWidget {
           Text(
             text,
             style: const TextStyle(
-              fontSize: 11,
+              fontSize: 12,
               color: AppColors.textSecondary,
             ),
           ),
@@ -614,20 +692,17 @@ class _SecurityTipsCard extends StatelessWidget {
           const SizedBox(height: 16),
           const _SecurityTipItem(
             icon: Icons.check_circle_outline,
-            text:
-                'Hindari memakai tanggal lahir, nama, atau kata yang mudah ditebak.',
+            text: 'Hindari memakai tanggal lahir, nama, atau kata yang mudah ditebak.',
           ),
           const SizedBox(height: 12),
           const _SecurityTipItem(
             icon: Icons.check_circle_outline,
-            text:
-                'Gunakan password berbeda dari akun email atau media sosial lainnya.',
+            text: 'Gunakan password berbeda dari akun email atau media sosial lainnya.',
           ),
           const SizedBox(height: 12),
           const _SecurityTipItem(
             icon: Icons.devices_outlined,
-            text:
-                'Anda tetap masuk di perangkat ini setelah password berhasil diperbarui.',
+            text: 'Anda tetap masuk di perangkat ini setelah password berhasil diperbarui.',
           ),
         ],
       ),
@@ -636,10 +711,7 @@ class _SecurityTipsCard extends StatelessWidget {
 }
 
 class _SecurityTipItem extends StatelessWidget {
-  const _SecurityTipItem({
-    required this.icon,
-    required this.text,
-  });
+  const _SecurityTipItem({required this.icon, required this.text});
 
   final IconData icon;
   final String text;
@@ -651,11 +723,7 @@ class _SecurityTipItem extends StatelessWidget {
       children: [
         Padding(
           padding: const EdgeInsets.only(top: 2),
-          child: Icon(
-            icon,
-            color: AppColors.primary,
-            size: 18,
-          ),
+          child: Icon(icon, color: AppColors.primary, size: 18),
         ),
         const SizedBox(width: 9),
         Expanded(

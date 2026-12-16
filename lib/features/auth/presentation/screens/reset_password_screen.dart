@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
-import '../../../../core/theme/app_colors.dart';
 import '../../../../routes/app_routes.dart';
 import '../../../../shared/widgets/primary_button.dart';
 import '../../../../shared/widgets/v_gap.dart';
@@ -15,8 +14,7 @@ class ResetPasswordScreen extends StatefulWidget {
   const ResetPasswordScreen({super.key});
 
   @override
-  State<ResetPasswordScreen> createState() =>
-      _ResetPasswordScreenState();
+  State<ResetPasswordScreen> createState() => _ResetPasswordScreenState();
 }
 
 class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
@@ -27,6 +25,8 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
   final TextEditingController _passwordController = TextEditingController();
   final TextEditingController _confirmPasswordController =
       TextEditingController();
+
+  bool _otpFromPreviousPage = false;
 
   String? _emailError;
   String? _otpError;
@@ -39,8 +39,15 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
     super.initState();
 
     final arguments = Get.arguments;
-    if (arguments is Map && arguments['email'] != null) {
-      _emailController.text = arguments['email'].toString();
+
+    if (arguments is Map) {
+      _emailController.text = arguments['email']?.toString() ?? '';
+      _otpController.text = arguments['otp']?.toString() ?? '';
+
+      _otpFromPreviousPage =
+          arguments['otpFromPreviousPage'] == true ||
+          (_emailController.text.trim().isNotEmpty &&
+              _otpController.text.trim().isNotEmpty);
     } else if (arguments is String) {
       _emailController.text = arguments;
     }
@@ -70,12 +77,21 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
     String? passwordError;
     String? confirmPasswordError;
 
-    if (!_isValidEmail(email)) {
+    if (!_otpFromPreviousPage && !_isValidEmail(email)) {
       emailError = 'Masukkan email yang valid.';
     }
 
-    if (otp.isEmpty) {
+    if (!_otpFromPreviousPage && otp.isEmpty) {
       otpError = 'Masukkan kode OTP dari email.';
+    }
+
+    if (_otpFromPreviousPage &&
+        (!_isValidEmail(email) || otp.length != 6)) {
+      setState(() {
+        _apiError =
+            'Data OTP tidak lengkap. Kembali dan masukkan kode OTP lagi.';
+      });
+      return;
     }
 
     if (password.length < 8) {
@@ -114,9 +130,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
     if (!mounted) return;
 
     if (error != null) {
-      setState(() {
-        _apiError = error;
-      });
+      setState(() => _apiError = error);
       return;
     }
 
@@ -131,11 +145,12 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const AuthHeader(
+          AuthHeader(
             centered: false,
             title: 'Buat password baru',
-            subtitle:
-                'Masukkan OTP yang dikirim ke email, lalu buat password baru.',
+            subtitle: _otpFromPreviousPage
+                ? 'Buat password baru untuk akunmu.'
+                : 'Masukkan OTP yang dikirim ke email, lalu buat password baru.',
           ),
           const VGap(20),
 
@@ -144,22 +159,25 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
             const VGap(14),
           ],
 
-          AuthTextField(
-            label: 'Email',
-            controller: _emailController,
-            prefixIcon: Icons.mail_outline,
-            keyboardType: TextInputType.emailAddress,
-            errorText: _emailError,
-          ),
-          const VGap(14),
-          AuthTextField(
-            label: 'Kode OTP',
-            controller: _otpController,
-            prefixIcon: Icons.pin_outlined,
-            keyboardType: TextInputType.number,
-            errorText: _otpError,
-          ),
-          const VGap(14),
+          if (!_otpFromPreviousPage) ...[
+            AuthTextField(
+              label: 'Email',
+              controller: _emailController,
+              prefixIcon: Icons.mail_outline,
+              keyboardType: TextInputType.emailAddress,
+              errorText: _emailError,
+            ),
+            const VGap(14),
+            AuthTextField(
+              label: 'Kode OTP',
+              controller: _otpController,
+              prefixIcon: Icons.pin_outlined,
+              keyboardType: TextInputType.number,
+              errorText: _otpError,
+            ),
+            const VGap(14),
+          ],
+
           AuthTextField(
             label: 'Password baru',
             controller: _passwordController,
