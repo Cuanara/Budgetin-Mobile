@@ -1,4 +1,5 @@
 import 'package:budgetin_mobile/core/network/dio_client.dart';
+import 'package:budgetin_mobile/features/budget/presentation/bindings/budget_binding.dart';
 import 'package:get/get.dart';
 
 import '../../data/datasources/dashboard_remote_datasource.dart';
@@ -11,7 +12,9 @@ import '../controllers/dashboard_controller.dart';
 class DashboardBinding extends Bindings {
   @override
   void dependencies() {
-    // Data contoh (ringkasan & grafik tahunan): ganti saat endpoint tersedia
+    // Daftarkan controller dan dependency Budget agar bisa dipakai Dashboard.
+    BudgetBinding().dependencies();
+
     Get.lazyPut<DashboardRemoteDataSource>(
       () => DashboardRemoteDataSourceImpl(Get.find<DioClient>().dio),
     );
@@ -25,7 +28,10 @@ class DashboardBinding extends Bindings {
     Get.lazyPut(
       () => GetDashboardSummaryUseCase(Get.find<DashboardRepository>()),
     );
-    Get.lazyPut(() => GetYearlyExpenseUseCase(Get.find<DashboardRepository>()));
+
+    Get.lazyPut(
+      () => GetYearlyExpenseUseCase(Get.find<DashboardRepository>()),
+    );
 
     Get.lazyPut(
       () => DashboardController(

@@ -22,6 +22,9 @@ class DashboardRemoteDataSourceImpl implements DashboardRemoteDataSource {
 
   final Dio dio;
 
+  // Base URL Dio sudah berakhiran /api, jadi path tidak perlu menambahkan /api.
+  static const _walletsPath = '/wallets';
+
   @override
   Future<DashboardModel> getSummary() async {
     try {
@@ -60,17 +63,19 @@ class DashboardRemoteDataSourceImpl implements DashboardRemoteDataSource {
       // Gunakan monthly_expense sebagai fallback jika expense_summary
       // kosong atau belum terisi oleh API.
       final apiSpentAmount = _tryInt(expenseSummary['spent_amount']);
-      final spendingAmount = apiSpentAmount == null ||
-              (apiSpentAmount == 0 && monthlyTotal > 0)
-          ? monthlyTotal
-          : apiSpentAmount;
+      final spendingAmount =
+          apiSpentAmount == null ||
+                  (apiSpentAmount == 0 && monthlyTotal > 0)
+              ? monthlyTotal
+              : apiSpentAmount;
 
       final apiSpendingPercentage =
           _tryDouble(expenseSummary['percentage_used']);
-      final spendingPercentage = apiSpendingPercentage == null ||
-              (apiSpendingPercentage == 0 && monthlyPercentage > 0)
-          ? monthlyPercentage
-          : apiSpendingPercentage;
+      final spendingPercentage =
+          apiSpendingPercentage == null ||
+                  (apiSpendingPercentage == 0 && monthlyPercentage > 0)
+              ? monthlyPercentage
+              : apiSpendingPercentage;
 
       var budgetAmount = _toInt(expenseSummary['budget_amount']);
 
@@ -82,8 +87,9 @@ class DashboardRemoteDataSourceImpl implements DashboardRemoteDataSource {
             (spendingAmount * 100 / spendingPercentage).round();
       }
 
-      final remainingForWishlist =
-          _tryInt(savingsData['remaining_for_wishlist']);
+      final remainingForWishlist = _tryInt(
+        savingsData['remaining_for_wishlist'],
+      );
 
       final savingsNote = remainingForWishlist == null
           ? 'Informasi target wishlist belum tersedia.'
@@ -93,24 +99,33 @@ class DashboardRemoteDataSourceImpl implements DashboardRemoteDataSource {
                   'lagi untuk mencapai wishlist.'
               : 'Target wishlist sudah tercapai.';
 
+      // Jumlahkan saldo wallet dari GET /wallets.
+      // Kalau request wallet gagal atau formatnya tidak dikenali,
+      // gunakan current_balance dari endpoint Dashboard.
+      final walletTotal = await _tryGetWalletsTotal();
+
       return DashboardModel(
         userName: data['user_name']?.toString() ?? '',
-        balance: _toInt(balanceData['amount']),
+        balance: walletTotal ?? _toInt(balanceData['amount']),
         balanceBadge:
             balanceData['badge']?.toString() ??
-            data['balance_badge']?.toString(),
-        balanceNote: balanceData['note']?.toString() ??
-            data['balance_note']?.toString() ??
-            'Saldo pada dompet utama',
+                data['balance_badge']?.toString(),
+        balanceNote: walletTotal != null
+            ? 'Total saldo semua wallet'
+            : balanceData['note']?.toString() ??
+                data['balance_note']?.toString() ??
+                'Saldo pada dompet utama',
         savings: _toInt(savingsData['amount']),
         savingsNote: savingsNote,
         monthlyExpense: monthlyTotal,
         budgetUsedPercent: monthlyPercentage,
         categoryExpenses: categories,
-        spendingPercent: spendingPercentage.clamp(0.0, 100.0).toDouble(),
+        spendingPercent:
+            spendingPercentage.clamp(0.0, 100.0).toDouble(),
         spendingAmount: spendingAmount,
         spendingCaption: budgetAmount > 0
-            ? 'Terpakai dari ${Formatter.rupiah(budgetAmount, dot: true)}'
+            ? 'Terpakai dari '
+                '${Formatter.rupiah(budgetAmount, dot: true)}'
             : 'Total pengeluaran bulan ini',
       );
     } on DioException catch (e) {
@@ -163,9 +178,10 @@ class DashboardRemoteDataSourceImpl implements DashboardRemoteDataSource {
 
         final row = Map<String, dynamic>.from(rawRow);
         final monthValue = _tryInt(row['month'] ?? row['month_number']);
-        final month = monthValue != null && monthValue >= 1 && monthValue <= 12
-            ? monthValue
-            : index + 1;
+        final month =
+            monthValue != null && monthValue >= 1 && monthValue <= 12
+                ? monthValue
+                : index + 1;
 
         if (month > 12) continue;
 
@@ -203,8 +219,10 @@ class DashboardRemoteDataSourceImpl implements DashboardRemoteDataSource {
             ),
       );
 
-      final calculatedTotal =
-          months.fold<int>(0, (sum, month) => sum + month.total);
+      final calculatedTotal = months.fold<int>(
+        0,
+        (sum, month) => sum + month.total,
+      );
 
       final totalFromApi = _tryInt(
         metadata['total'] ??
@@ -239,8 +257,9 @@ class DashboardRemoteDataSourceImpl implements DashboardRemoteDataSource {
           'category_id': input.categoryId,
           'wallet_id': input.walletId,
           if (savingPlanId != null && savingPlanId.isNotEmpty)
-  'savings_goal_id': savingPlanId,
-          'type': input.kind == TransactionKind.income ? 'income' : 'expense',
+            'savings_goal_id': savingPlanId,
+          'type':
+              input.kind == TransactionKind.income ? 'income' : 'expense',
           'amount': input.amount,
           'transaction_date': Formatter.ymd(input.date),
           'description': input.title.trim(),
@@ -333,6 +352,52 @@ class DashboardRemoteDataSourceImpl implements DashboardRemoteDataSource {
   Map<String, dynamic> _asMapOrEmpty(dynamic value) {
     if (value == null) return const <String, dynamic>{};
     return _asMap(value, 'Objek dashboard');
+  }
+
+  /// Mengambil dan menjumlahkan saldo wallet dari GET /wallets.
+  ///
+  /// Mengembalikan null jika request gagal, respons tidak dikenali,
+  /// atau saldo tidak tersedia. Nilai null membuat getSummary()
+  /// menggunakan current_balance dari endpoint Dashboard.
+  Future<int?> _tryGetWalletsTotal() async {
+    try {
+      final response = await dio.get<dynamic>(_walletsPath);
+      dynamic value = _decode(response.data);
+
+      // Mendukung {"data": [...]}.
+      if (value is Map) {
+        value = _decode(value['data']);
+      }
+
+      // Mendukung pagination Laravel:
+      // {"data": {"data": [...]}}.
+      if (value is Map) {
+        value = _decode(value['data']);
+      }
+
+      if (value is! List || value.isEmpty) {
+        return null;
+      }
+
+      var total = 0;
+      var foundBalance = false;
+
+      for (final item in value) {
+        if (item is! Map) continue;
+
+        final walletBalance = _tryInt(item['balance']);
+        if (walletBalance == null) continue;
+
+        total += walletBalance;
+        foundBalance = true;
+      }
+
+      return foundBalance ? total : null;
+    } on DioException {
+      return null;
+    } on FormatException {
+      return null;
+    }
   }
 
   Map<String, dynamic> _asMap(dynamic value, String label) {
