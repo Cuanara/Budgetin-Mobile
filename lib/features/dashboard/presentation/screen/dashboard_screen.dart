@@ -1,4 +1,5 @@
 import 'package:budgetin_mobile/features/transactions/domain/entities/transaction_input.dart';
+import 'package:budgetin_mobile/features/transactions/presentation/widgets/transaction_success_dialog.dart';
 import 'package:budgetin_mobile/routes/app_routes.dart';
 import 'package:budgetin_mobile/shared/navigation/bottom_nav_router.dart';
 import 'package:budgetin_mobile/shared/widgets/app_toast.dart';
@@ -88,7 +89,7 @@ class DashboardScreen extends GetView<DashboardController> {
       savingsExpenseCategoryId: expenseCategoryId,
     );
 
-    if (result == null) return;
+   if (result == null) return;
 
     final error = await _tx.saveTransaction(result);
 
@@ -99,11 +100,13 @@ class DashboardScreen extends GetView<DashboardController> {
       return;
     }
 
-    await _refresh();
-
     if (!context.mounted) return;
 
-    AppToast.success('Transaksi berhasil disimpan');
+    // Langsung tampilkan dialog sukses tanpa delay sebelum muncul.
+    await showTransactionSuccessDialog(context, transaction: result);
+
+    // Baru refresh data setelah dialog ditutup.
+    await _refresh();
   }
 
   Future<void> _refresh() async {
