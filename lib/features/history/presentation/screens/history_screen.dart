@@ -1,3 +1,5 @@
+import 'package:budgetin_mobile/core/network/dio_client.dart';
+import 'package:budgetin_mobile/features/history/presentation/screens/history_detail_screen.dart';
 import 'package:budgetin_mobile/shared/widgets/search_sort_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -7,13 +9,12 @@ import '../../../../core/utils/date_format_id.dart';
 import '../../../../core/utils/formatter.dart';
 import '../../../../shared/navigation/bottom_nav_router.dart';
 import '../../../../shared/widgets/app_bottom_nav.dart';
-import '../../../../shared/widgets/app_toast.dart';
 import '../../../../shared/widgets/brand_logo.dart';
 import '../../../notification/presentation/widgets/notification_bell.dart';
 import '../../../profile/presentation/widgets/account_menu_button.dart';
 import '../../domain/entities/history_transaction.dart';
 import '../controllers/history_controller.dart';
-import '../widgets/history_detail_dialog.dart';
+import '../widgets/history_export_button.dart';
 import '../widgets/history_filter_dialog.dart';
 
 class HistoryScreen extends GetView<HistoryController> {
@@ -22,27 +23,32 @@ class HistoryScreen extends GetView<HistoryController> {
   static const double _maxWidth = 480;
 
   Future<void> _openFilter(BuildContext context) async {
-    final r = await showHistoryFilterDialog(
+    final result = await showHistoryFilterDialog(
       context,
       categories: controller.categories,
       from: controller.dateFrom.value,
       to: controller.dateTo.value,
       category: controller.category.value,
     );
-    if (r == null) return;
-    controller.applyFilter(from: r.from, to: r.to, category: r.category);
+
+    if (result == null) return;
+
+    controller.applyFilter(
+      from: result.from,
+      to: result.to,
+      category: result.category,
+    );
   }
 
-  Future<void> _openDetail(BuildContext context, HistoryTransaction t) async {
-    final delete = await showHistoryDetailDialog(context, t);
-    if (delete != true) return;
-
-    final error = await controller.remove(t.id);
-    if (error != null) {
-      AppToast.error(error);
-    } else {
-      AppToast.success('Transaksi "${t.title}" dihapus');
-    }
+  Future<void> _openDetail(
+    BuildContext context,
+    HistoryTransaction transaction,
+  ) async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => HistoryDetailScreen(transaction: transaction),
+      ),
+    );
   }
 
   @override
@@ -50,7 +56,7 @@ class HistoryScreen extends GetView<HistoryController> {
     return Scaffold(
       bottomNavigationBar: AppBottomNav(
         currentIndex: 4,
-        onTap: (i) => goToTab(i, current: 4),
+        onTap: (index) => goToTab(index, current: 4),
       ),
       body: Container(
         decoration: const BoxDecoration(
@@ -91,9 +97,9 @@ class HistoryScreen extends GetView<HistoryController> {
 
             final list = controller.visible;
             final tab = controller.tab.value;
-            final cat = controller.category.value;
+            final category = controller.category.value;
             final summary =
-                '${list.length} transaksi${cat != null ? ' · $cat' : ''}';
+                '${list.length} transaksi${category != null ? ' · $category' : ''}';
 
             return RefreshIndicator(
               color: AppColors.primary,
@@ -126,15 +132,18 @@ class HistoryScreen extends GetView<HistoryController> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            Align(
-                              alignment: Alignment.centerLeft,
-                              child: _Tag(summary, filled: true),
+                            // Jumlah transaksi di kiri, tombol unduh di kanan.
+                            Row(
+                              children: [
+                                _Tag(summary, filled: true),
+                                const Spacer(),
+                                HistoryExportButton(
+                                  dio: Get.find<DioClient>().dio,
+                                ),
+                              ],
                             ),
                             const SizedBox(height: 12),
-                            _Tabs(
-                              selected: tab,
-                              onChanged: controller.setTab,
-                            ),
+                            _Tabs(selected: tab, onChanged: controller.setTab),
                             const SizedBox(height: 8),
                             if (list.isEmpty)
                               const Padding(
@@ -149,15 +158,20 @@ class HistoryScreen extends GetView<HistoryController> {
                                 ),
                               )
                             else
-                              for (var i = 0; i < list.length; i++) ...[
-                                if (i > 0)
+                              for (
+                                var index = 0;
+                                index < list.length;
+                                index++
+                              ) ...[
+                                if (index > 0)
                                   const Divider(
                                     height: 1,
                                     color: AppColors.inputBorder,
                                   ),
                                 _Tile(
-                                  item: list[i],
-                                  onTap: () => _openDetail(context, list[i]),
+                                  item: list[index],
+                                  onTap: () =>
+                                      _openDetail(context, list[index]),
                                 ),
                               ],
                           ],
@@ -203,7 +217,11 @@ class _Header extends StatelessWidget {
         const SizedBox(height: 8),
         const Row(
           children: [
-            Icon(Icons.history, size: 22, color: AppColors.textPrimary),
+            Icon(
+              Icons.access_time_rounded,
+              size: 22,
+              color: AppColors.textPrimary,
+            ),
             SizedBox(width: 6),
             Text(
               'Riwayat Transaksi',
@@ -257,11 +275,7 @@ class _SearchRow extends GetView<HistoryController> {
                   child: const SizedBox(
                     width: 46,
                     height: 46,
-                    child: Icon(
-                      Icons.tune,
-                      size: 20,
-                      color: _filterColor,
-                    ),
+                    child: Icon(Icons.tune, size: 20, color: _filterColor),
                   ),
                 ),
               ),
@@ -276,10 +290,7 @@ class _SearchRow extends GetView<HistoryController> {
                       decoration: BoxDecoration(
                         color: AppColors.expense,
                         shape: BoxShape.circle,
-                        border: Border.all(
-                          color: Colors.white,
-                          width: 1.5,
-                        ),
+                        border: Border.all(color: Colors.white, width: 1.5),
                       ),
                     ),
                   ),
@@ -314,28 +325,29 @@ class _Tabs extends StatelessWidget {
       ),
       child: Row(
         children: [
-          for (final e in _labels.entries)
+          for (final entry in _labels.entries)
             Expanded(
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
-                onTap: () => onChanged(e.key),
+                onTap: () => onChanged(entry.key),
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 180),
                   padding: const EdgeInsets.symmetric(vertical: 9),
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: e.key == selected
+                    color: entry.key == selected
                         ? AppColors.primary
                         : Colors.transparent,
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Text(
-                    e.value,
+                    entry.value,
                     style: TextStyle(
                       fontSize: 12,
-                      fontWeight:
-                          e.key == selected ? FontWeight.w700 : FontWeight.w500,
-                      color: e.key == selected
+                      fontWeight: entry.key == selected
+                          ? FontWeight.w700
+                          : FontWeight.w500,
+                      color: entry.key == selected
                           ? Colors.white
                           : AppColors.textPrimary,
                     ),
@@ -385,7 +397,9 @@ class _Tile extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
-                    color: item.isIncome ? AppColors.primary : AppColors.expense,
+                    color: item.isIncome
+                        ? AppColors.primary
+                        : AppColors.expense,
                   ),
                 ),
               ],
@@ -428,8 +442,10 @@ class _Tag extends StatelessWidget {
       ),
       child: Text(
         text,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
         style: const TextStyle(
-          fontSize: 10,
+          fontSize: 11,
           fontWeight: FontWeight.w600,
           color: AppColors.textPrimary,
         ),

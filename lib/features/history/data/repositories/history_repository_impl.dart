@@ -31,9 +31,7 @@ class HistoryRepositoryImpl implements HistoryRepository {
 
   HistoryTransaction _map(RecentTransactionModel m) {
     final date = DateTime.tryParse(m.transactionDate ?? '') ?? DateTime.now();
-    final category = (m.category == null || m.category!.isEmpty)
-        ? 'Lainnya'
-        : m.category!;
+    final category = _resolveCategory(m);
     final note = (m.note == null || m.note!.trim().isEmpty) ? null : m.note;
 
     return HistoryTransaction(
@@ -46,5 +44,30 @@ class HistoryRepositoryImpl implements HistoryRepository {
       createdAt: DateTime.tryParse(m.createdAt ?? '') ?? date,
       note: note,
     );
+  }
+
+  String _resolveCategory(RecentTransactionModel m) {
+    // Contoh jika di model ada flag/field khusus dari API:
+    // if (m.isFromSaving || m.savingId != null) {
+    //   return 'Tabungan';
+    // }
+
+    final trimmed = m.category?.trim().toLowerCase() ?? '';
+    final desc = m.description.trim().toLowerCase();
+    final note = m.note?.trim().toLowerCase() ?? '';
+
+    final isSaving =
+        trimmed.contains('tabungan') ||
+        trimmed.contains('wallet') ||
+        desc.contains('tabungan') ||
+        desc.contains('wallet') ||
+        note.contains('tabungan') ||
+        note.contains('wallet');
+
+    if (isSaving) {
+      return 'Tabungan';
+    }
+
+    return 'Budget Bulanan';
   }
 }
