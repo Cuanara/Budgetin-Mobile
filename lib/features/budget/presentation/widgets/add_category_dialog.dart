@@ -171,7 +171,7 @@ class _AddCategoryDialogState extends State<AddCategoryDialog> {
                       child: Text(
                         'Tambah kategori',
                         style: TextStyle(
-                          fontSize: 16,
+                          fontSize: 18,
                           fontWeight: FontWeight.w800,
                           color: AppColors.textPrimary,
                         ),
@@ -196,7 +196,7 @@ class _AddCategoryDialogState extends State<AddCategoryDialog> {
                 const Text(
                   'Atur jatah budget untuk kategori baru.',
                   style: TextStyle(
-                    fontSize: 10,
+                    fontSize: 12,
                     color: AppColors.textSecondary,
                   ),
                 ),
@@ -804,7 +804,7 @@ class _Field extends StatelessWidget {
           TextSpan(
             text: label,
             style: const TextStyle(
-              fontSize: 10,
+              fontSize: 12,
               fontWeight: FontWeight.w500,
               color: AppColors.textPrimary,
             ),

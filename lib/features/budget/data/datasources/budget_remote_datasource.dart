@@ -86,17 +86,21 @@ Future<BudgetOverviewModel> getOverview() async {
 
     if (rows is! List) return null;
 
-    for (final row in rows) {
-      if (row is! Map) continue;
+    const preferredNames = ['main wallet', 'budget bulanan'];
 
-      final name = row['name']?.toString().trim().toLowerCase();
-      if (name != 'budget bulanan') continue;
+    for (final targetName in preferredNames) {
+      for (final row in rows) {
+        if (row is! Map) continue;
 
-      final balance = row['balance'];
+        final name = row['name']?.toString().trim().toLowerCase();
+        if (name != targetName) continue;
 
-      if (balance is num) return balance.toInt();
+        final balance = row['balance'];
 
-      return num.tryParse(balance?.toString() ?? '')?.toInt();
+        if (balance is num) return balance.toInt();
+
+        return num.tryParse(balance?.toString() ?? '')?.toInt();
+      }
     }
 
     return null;
