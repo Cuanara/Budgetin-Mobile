@@ -70,7 +70,7 @@ class _BudgetHistoryScreenState extends State<BudgetHistoryScreen> {
                           NotificationBell(size: 40),
                           AccountMenuButton(size: 40),
                         ],
-                        backLabel: 'Budget',
+                        showBackButton: true,
                       ),
                       const SizedBox(height: 16),
                       if (c.isHistoryLoading.value && items.isEmpty)
@@ -194,10 +194,7 @@ class _HistoryCard extends StatelessWidget {
           const SizedBox(height: 2),
           Text(
             'Terpakai : ${Formatter.rupiah(item.totalUsed, dot: true)}',
-            style: const TextStyle(
-              fontSize: 12,
-              color: AppColors.textPrimary,
-            ),
+            style: const TextStyle(fontSize: 12, color: AppColors.textPrimary),
           ),
         ],
       ),

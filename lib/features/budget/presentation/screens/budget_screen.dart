@@ -346,8 +346,8 @@ class _IncomeCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const Text(
-            'Pemasukan utama bulan ini',
-            style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
+            'Pemasukan bulan ini',
+            style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
           ),
           const SizedBox(height: 6),
           Container(
