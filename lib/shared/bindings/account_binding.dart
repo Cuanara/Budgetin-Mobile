@@ -1,7 +1,6 @@
 import 'package:budgetin_mobile/core/network/dio_client.dart';
 import 'package:budgetin_mobile/features/notification/domain/usecases/delete_notification_usecase.dart';
 import 'package:budgetin_mobile/features/profile/domain/usecases/change_password_usecase.dart';
-import 'package:dio/dio.dart';
 import 'package:get/get.dart';
 
 import '../../features/notification/data/datasources/notification_remote_datasource.dart';
@@ -21,7 +20,6 @@ import '../../features/profile/presentation/controllers/profile_controller.dart'
 class AccountBinding extends Bindings {
   @override
   void dependencies() {
-    // Notifikasi (data contoh: ganti saat endpoint tersedia)
     // Notifikasi (data contoh: ganti ke RemoteDataSourceImpl saat endpoint tersedia)
     Get.lazyPut<NotificationRemoteDataSource>(
       () => NotificationMockDataSource(),
@@ -58,7 +56,7 @@ class AccountBinding extends Bindings {
       fenix: true,
     );
 
-    // Profil (data contoh: ganti saat endpoint tersedia)
+    // Profil
     Get.lazyPut<ProfileRemoteDataSource>(
       () => ProfileRemoteDataSourceImpl(Get.find<DioClient>().dio),
       fenix: true,
@@ -84,6 +82,21 @@ class AccountBinding extends Bindings {
         Get.find<GetProfileUseCase>(),
         Get.find<UpdateNotificationPreferenceUseCase>(),
         Get.find<ChangePasswordUseCase>(),
+        onPutProfile: (params) =>
+            Get.find<ProfileRepository>().updateProfile(
+              userId: params.userId,
+              name: params.name,
+              occupation: params.occupation,
+              phoneNumber: params.phoneNumber,
+            ),
+        onPatchProfile: (params) =>
+            Get.find<ProfileRepository>().patchProfile(
+              userId: params.userId,
+              name: params.name,
+              occupation: params.occupation,
+              phoneNumber: params.phoneNumber,
+              avatarFilePath: params.avatarFilePath,
+            ),
       ),
       fenix: true,
     );

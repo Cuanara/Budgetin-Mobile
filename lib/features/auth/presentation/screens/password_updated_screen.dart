@@ -19,7 +19,13 @@ class PasswordUpdatedScreen extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Center(child: AnimatedSuccessCheck(size: 72)),
+            const Center(
+              child: AnimatedSuccessCheck(
+                size: 72,
+                color: AppColors.success,
+                repeat: false,
+              ),
+            ),
             const VGap(20),
             const Text(
               'Password diperbarui',
@@ -34,10 +40,7 @@ class PasswordUpdatedScreen extends StatelessWidget {
             const Text(
               'Password barumu sudah aktif. Silakan masuk dengan password baru.',
               textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 11,
-                color: AppColors.textSecondary,
-              ),
+              style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
             ),
             const VGap(20),
             PrimaryButton(

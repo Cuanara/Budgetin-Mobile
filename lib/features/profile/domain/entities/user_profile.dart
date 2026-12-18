@@ -11,6 +11,7 @@ class UserProfile {
     required this.name,
     required this.email,
     this.occupation,
+    this.phoneNumber,
     this.photoUrl,
     this.joinedAt,
     required this.preferences,
@@ -20,6 +21,7 @@ class UserProfile {
   final String name;
   final String email;
   final String? occupation;
+  final String? phoneNumber;
   final String? photoUrl;
   final DateTime? joinedAt;
   final Map<NotificationPreference, bool> preferences;
@@ -34,6 +36,7 @@ class UserProfile {
       name: name,
       email: email,
       occupation: occupation,
+      phoneNumber: phoneNumber,
       photoUrl: photoUrl,
       joinedAt: joinedAt,
       preferences: {...preferences, p: value},
@@ -45,6 +48,7 @@ class UserProfile {
     String? name,
     String? email,
     String? occupation,
+    String? phoneNumber,
     String? photoUrl,
     DateTime? joinedAt,
     Map<NotificationPreference, bool>? preferences,
@@ -54,6 +58,7 @@ class UserProfile {
       name: name ?? this.name,
       email: email ?? this.email,
       occupation: occupation ?? this.occupation,
+      phoneNumber: phoneNumber ?? this.phoneNumber,
       photoUrl: photoUrl ?? this.photoUrl,
       joinedAt: joinedAt ?? this.joinedAt,
       preferences: preferences ?? this.preferences,

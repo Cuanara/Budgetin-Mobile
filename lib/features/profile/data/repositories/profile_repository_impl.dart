@@ -17,6 +17,42 @@ class ProfileRepositoryImpl implements ProfileRepository {
   }
 
   @override
+  Future<Either<Failure, UserProfile>> updateProfile({
+    required String userId,
+    required String name,
+    String? occupation,
+    String? phoneNumber,
+  }) {
+    return guardCall(
+      () => remote.updateProfile(
+        userId: userId,
+        name: name,
+        occupation: occupation,
+        phoneNumber: phoneNumber,
+      ),
+    );
+  }
+
+  @override
+  Future<Either<Failure, UserProfile>> patchProfile({
+    required String userId,
+    String? name,
+    String? occupation,
+    String? phoneNumber,
+    String? avatarFilePath,
+  }) {
+    return guardCall(
+      () => remote.patchProfile(
+        userId: userId,
+        name: name,
+        occupation: occupation,
+        phoneNumber: phoneNumber,
+        avatarFilePath: avatarFilePath,
+      ),
+    );
+  }
+
+  @override
   Future<Either<Failure, Unit>> updatePreference(
     NotificationPreference preference,
     bool value,
