@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 
 import '../../../../core/usecase/usecase.dart';
 import '../../../dashboard/presentation/controllers/dashboard_controller.dart';
+import '../../../savings/presentation/controllers/savings_controller.dart';
 import '../../../transactions/presentation/controllers/transaction_controller.dart';
 import '../../domain/entities/history_transaction.dart';
 import '../../domain/usecases/delete_history_usecase.dart';
@@ -32,7 +33,8 @@ class HistoryController extends GetxController {
   /// Daftar kategori unik dari data, untuk dropdown filter.
   List<String> get categories {
     final set = <String>{for (final t in items) t.category};
-    final list = set.toList()..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+    final list = set.toList()
+      ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
     return list;
   }
 
@@ -107,19 +109,27 @@ class HistoryController extends GetxController {
     final result = await _delete(id);
     String? error;
     result.fold((f) => error = f.message, (_) {});
+
     if (error != null) {
       debugPrint('❌ [History] hapus gagal: $error');
+      // Muat ulang supaya daftar tetap sesuai server
+      // (misalnya transaksi sudah terhapus dari perangkat lain).
+      await load(silent: true);
       return error;
     }
 
+    // Backend menyesuaikan saldo wallet dan target tabungan,
+    // jadi semua halaman yang bergantung padanya dimuat ulang.
     await load(silent: true);
 
-    // Beranda ikut diperbarui
     if (Get.isRegistered<TransactionController>()) {
       await Get.find<TransactionController>().loadRecent();
     }
     if (Get.isRegistered<DashboardController>()) {
       await Get.find<DashboardController>().refreshAll();
+    }
+    if (Get.isRegistered<SavingsController>()) {
+      await Get.find<SavingsController>().load(silent: true);
     }
     return null;
   }
