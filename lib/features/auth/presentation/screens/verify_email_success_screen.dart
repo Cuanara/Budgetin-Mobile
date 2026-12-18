@@ -19,7 +19,13 @@ class VerifyEmailSuccessScreen extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Center(child: AnimatedSuccessCheck(size: 72)),
+            const Center(
+              child: AnimatedSuccessCheck(
+                size: 72,
+                color: AppColors.success,
+                repeat: false,
+              ),
+            ),
             const VGap(20),
             const Text(
               'Verifikasi berhasil',
@@ -34,10 +40,7 @@ class VerifyEmailSuccessScreen extends StatelessWidget {
             const Text(
               'Akun kamu sudah terverifikasi dengan aman.',
               textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 11,
-                color: AppColors.textSecondary,
-              ),
+              style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
             ),
             const VGap(20),
             PrimaryButton(

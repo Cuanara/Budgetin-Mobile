@@ -1,18 +1,15 @@
-// lib/shared/widgets/animated_success_check.dart
-
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_colors.dart';
 
-/// Ikon sukses beranimasi:
-/// 1. Lingkaran hijau membesar dari titik kecil sampai ukuran penuh.
-/// 2. Setelah lingkaran penuh, tanda centang ikut membesar dari kecil.
 class AnimatedSuccessCheck extends StatefulWidget {
   const AnimatedSuccessCheck({
     super.key,
     this.size = 72,
     this.color = AppColors.success,
     this.startDelay = const Duration(milliseconds: 200),
+    this.repeat = true,
+    this.repeatInterval = const Duration(milliseconds: 750),
   });
 
   /// Diameter lingkaran.
@@ -21,6 +18,12 @@ class AnimatedSuccessCheck extends StatefulWidget {
 
   /// Jeda sebelum animasi mulai (supaya transisi halaman selesai dulu).
   final Duration startDelay;
+
+  /// Apakah animasi diulang terus selama widget masih aktif.
+  final bool repeat;
+
+  /// Jeda setelah satu putaran selesai sebelum diulang.
+  final Duration repeatInterval;
 
   @override
   State<AnimatedSuccessCheck> createState() => _AnimatedSuccessCheckState();
@@ -31,6 +34,7 @@ class _AnimatedSuccessCheckState extends State<AnimatedSuccessCheck>
   late final AnimationController _controller;
   late final Animation<double> _circle;
   late final Animation<double> _check;
+  bool _isDisposed = false;
 
   @override
   void initState() {
@@ -53,13 +57,32 @@ class _AnimatedSuccessCheckState extends State<AnimatedSuccessCheck>
       curve: const Interval(0.55, 1.0, curve: Curves.easeOutBack),
     );
 
-    Future<void>.delayed(widget.startDelay, () {
-      if (mounted) _controller.forward();
-    });
+    _startAnimation();
+  }
+
+  Future<void> _startAnimation() async {
+    if (widget.startDelay > Duration.zero) {
+      await Future<void>.delayed(widget.startDelay);
+    }
+
+    if (_isDisposed || !mounted) return;
+
+    do {
+      try {
+        await _controller.forward(from: 0.0).orCancel;
+      } on TickerCanceled {
+        break;
+      }
+
+      if (!widget.repeat || _isDisposed || !mounted) break;
+
+      await Future<void>.delayed(widget.repeatInterval);
+    } while (!_isDisposed && mounted && widget.repeat);
   }
 
   @override
   void dispose() {
+    _isDisposed = true;
     _controller.dispose();
     super.dispose();
   }

@@ -6,6 +6,21 @@ import '../entities/user_profile.dart';
 abstract class ProfileRepository {
   Future<Either<Failure, UserProfile>> getProfile();
 
+  Future<Either<Failure, UserProfile>> updateProfile({
+    required String userId,
+    required String name,
+    String? occupation,
+    String? phoneNumber,
+  });
+
+  Future<Either<Failure, UserProfile>> patchProfile({
+    required String userId,
+    String? name,
+    String? occupation,
+    String? phoneNumber,
+    String? avatarFilePath,
+  });
+
   Future<Either<Failure, Unit>> updatePreference(
     NotificationPreference preference,
     bool value,

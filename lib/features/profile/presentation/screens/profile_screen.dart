@@ -25,8 +25,9 @@ class ProfileScreen extends GetView<ProfileController> {
 
   static const double _maxWidth = 480;
 
-  // BottomSheet untuk Foto Profil
-  void _showImagePickerOption(BuildContext context, bool hasPhoto) {
+  void _showImagePickerOption(BuildContext context, bool canDeletePhoto) {
+    if (controller.isUploadingPhoto.value) return;
+
     showModalBottomSheet(
       context: context,
       backgroundColor: Colors.white,
@@ -103,7 +104,7 @@ class ProfileScreen extends GetView<ProfileController> {
                     controller.pickAndUploadAvatar(ImageSource.gallery);
                   },
                 ),
-                if (hasPhoto)
+                if (canDeletePhoto)
                   ListTile(
                     leading: Container(
                       padding: const EdgeInsets.all(8),
@@ -136,6 +137,34 @@ class ProfileScreen extends GetView<ProfileController> {
         );
       },
     );
+  }
+
+  String _resolveDisplayName(UserProfile p) {
+    final profileName = p.name.trim();
+    if (profileName.isNotEmpty) {
+      return profileName;
+    }
+
+    final googleName = GoogleAuthService.currentProfile?.name?.trim();
+    if (googleName != null && googleName.isNotEmpty) {
+      return googleName;
+    }
+
+    return 'Pengguna';
+  }
+
+  String? _resolveDisplayPhotoUrl(UserProfile p) {
+    final profilePhoto = p.photoUrl?.trim();
+    if (profilePhoto != null && profilePhoto.isNotEmpty) {
+      return profilePhoto;
+    }
+
+    final googlePhoto = GoogleAuthService.currentProfile?.photoUrl?.trim();
+    if (googlePhoto != null && googlePhoto.isNotEmpty) {
+      return googlePhoto;
+    }
+
+    return null;
   }
 
   @override
@@ -174,121 +203,127 @@ class ProfileScreen extends GetView<ProfileController> {
         ),
         child: SafeArea(
           bottom: false,
-          child: Obx(() {
-            final p = controller.profile.value;
-
-            if (p == null) {
-              if (controller.isLoading.value) {
-                return const Center(
-                  child: CircularProgressIndicator(color: AppColors.primary),
-                );
-              }
-              return Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      controller.errorMessage.value ?? 'Gagal memuat profil.',
-                      style: const TextStyle(color: AppColors.textSecondary),
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: _maxWidth),
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+                children: [
+                  const _ProfileTopBar(),
+                  const VGap(12),
+                  Text(
+                    Formatter.longDate(DateTime.now()),
+                    style: const TextStyle(
+                      fontSize: 11,
+                      color: AppColors.textSecondary,
                     ),
-                    TextButton(
-                      onPressed: controller.load,
-                      style: TextButton.styleFrom(
-                        foregroundColor: AppColors.primary,
+                  ),
+                  const SizedBox(height: 2),
+                  const Row(
+                    children: [
+                      Icon(
+                        Icons.person_outline,
+                        size: 22,
+                        color: AppColors.textPrimary,
                       ),
-                      child: const Text('Coba lagi'),
-                    ),
-                  ],
-                ),
-              );
-            }
-
-            final profilePhoto = p.photoUrl?.trim();
-            final googleProfile = GoogleAuthService.currentProfile;
-
-            final googleName = googleProfile?.name?.trim();
-            final googlePhoto = googleProfile?.photoUrl?.trim();
-
-            final displayName = googleName != null && googleName.isNotEmpty
-                ? googleName
-                : p.name;
-
-            final displayPhotoUrl =
-                profilePhoto != null && profilePhoto.isNotEmpty
-                ? profilePhoto
-                : (googlePhoto != null && googlePhoto.isNotEmpty
-                      ? googlePhoto
-                      : null);
-
-            return Align(
-              alignment: Alignment.topCenter,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: _maxWidth),
-                child: ListView(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-                  children: [
-                    const _ProfileTopBar(),
-                    const VGap(12),
-                    Text(
-                      Formatter.longDate(DateTime.now()),
-                      style: const TextStyle(
-                        fontSize: 11,
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    const Row(
-                      children: [
-                        Icon(
-                          Icons.person_outline,
-                          size: 22,
+                      SizedBox(width: 6),
+                      Text(
+                        'Profile',
+                        style: TextStyle(
+                          fontSize: 24,
+                          fontWeight: FontWeight.w800,
                           color: AppColors.textPrimary,
                         ),
-                        SizedBox(width: 6),
-                        Text(
-                          'Profile',
-                          style: TextStyle(
-                            fontSize: 24,
-                            fontWeight: FontWeight.w800,
-                            color: AppColors.textPrimary,
+                      ),
+                    ],
+                  ),
+                  const VGap(16),
+                  Obx(() {
+                    final p = controller.profile.value;
+                    final isUploading = controller.isUploadingPhoto.value;
+
+                    if (p == null) {
+                      if (controller.isLoading.value) {
+                        return const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 64),
+                          child: Center(
+                            child: CircularProgressIndicator(
+                              color: AppColors.primary,
+                            ),
+                          ),
+                        );
+                      }
+                      return Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 48),
+                        child: Center(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                controller.errorMessage.value ??
+                                    'Gagal memuat profil.',
+                                style: const TextStyle(
+                                  color: AppColors.textSecondary,
+                                ),
+                              ),
+                              TextButton(
+                                onPressed: controller.load,
+                                style: TextButton.styleFrom(
+                                  foregroundColor: AppColors.primary,
+                                ),
+                                child: const Text('Coba lagi'),
+                              ),
+                            ],
                           ),
                         ),
+                      );
+                    }
+
+                    final hasAppPhoto = p.photoUrl?.trim().isNotEmpty == true;
+                    final displayName = _resolveDisplayName(p);
+                    final displayPhotoUrl = _resolveDisplayPhotoUrl(p);
+
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _ProfileCard(
+                          profile: p,
+                          displayName: displayName,
+                          displayPhotoUrl: displayPhotoUrl,
+                          isUploadingPhoto: isUploading,
+                          onTapEditPhoto: isUploading
+                              ? null
+                              : () => _showImagePickerOption(
+                                  context,
+                                  hasAppPhoto,
+                                ),
+                          onSaveName: (name) {
+                            controller.updateName(name);
+                          },
+                        ),
+                        const VGap(12),
+                        _AccountCard(
+                          profile: p,
+                          onChangePassword: () {
+                            Get.toNamed(
+                              AppRoutes.changePassword,
+                              arguments: {'email': p.email},
+                            );
+                          },
+                        ),
+                        const VGap(12),
+                        _NotificationSettingsCard(
+                          profile: p,
+                          onChanged: controller.togglePreference,
+                        ),
                       ],
-                    ),
-                    const VGap(16),
-                    _ProfileCard(
-                      profile: p,
-                      displayName: displayName,
-                      displayPhotoUrl: displayPhotoUrl,
-                      onTapEditPhoto: () {
-                        final hasAppPhoto =
-                            p.photoUrl?.trim().isNotEmpty == true;
-                        _showImagePickerOption(context, hasAppPhoto);
-                      },
-                      onSaveName: (name) {
-                        controller.updateName(name);
-                      },
-                    ),
-                    const VGap(12),
-                    _AccountCard(
-                      profile: p,
-                      onChangePassword: () {
-                        Get.toNamed(
-                          AppRoutes.changePassword,
-                          arguments: {'email': p.email},
-                        );
-                      },
-                    ),
-                    const VGap(12),
-                    _NotificationSettingsCard(
-                      profile: p,
-                      onChanged: controller.togglePreference,
-                    ),
-                  ],
-                ),
+                    );
+                  }),
+                ],
               ),
-            );
-          }),
+            ),
+          ),
         ),
       ),
     );
@@ -311,6 +346,7 @@ class _ProfileCard extends StatefulWidget {
     required this.profile,
     required this.displayName,
     required this.displayPhotoUrl,
+    required this.isUploadingPhoto,
     required this.onTapEditPhoto,
     required this.onSaveName,
   });
@@ -318,7 +354,8 @@ class _ProfileCard extends StatefulWidget {
   final UserProfile profile;
   final String displayName;
   final String? displayPhotoUrl;
-  final VoidCallback onTapEditPhoto;
+  final bool isUploadingPhoto;
+  final VoidCallback? onTapEditPhoto;
   final ValueChanged<String> onSaveName;
 
   @override
@@ -352,6 +389,7 @@ class _ProfileCardState extends State<_ProfileCard> {
   }
 
   void _startEditingName() {
+    if (widget.isUploadingPhoto) return;
     _nameController.text = widget.displayName;
     setState(() => _isEditingName = true);
   }
@@ -371,6 +409,31 @@ class _ProfileCardState extends State<_ProfileCard> {
     widget.onSaveName(name);
   }
 
+  Widget _buildAvatarImage(String imageUrl) {
+    if (imageUrl.startsWith('http://') || imageUrl.startsWith('https://')) {
+      return Image.network(
+        imageUrl,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => _buildFallbackInitial(),
+      );
+    }
+
+    final filePath = imageUrl.startsWith('file://')
+        ? Uri.parse(imageUrl).toFilePath()
+        : imageUrl;
+    final file = File(filePath);
+
+    if (!file.existsSync()) {
+      return _buildFallbackInitial();
+    }
+
+    return Image.file(
+      file,
+      fit: BoxFit.cover,
+      errorBuilder: (_, __, ___) => _buildFallbackInitial(),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final imageUrl = widget.displayPhotoUrl?.trim();
@@ -381,44 +444,56 @@ class _ProfileCardState extends State<_ProfileCard> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Center(
-            child: Container(
-              width: 96,
-              height: 96,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: AppColors.primary,
-                border: Border.all(color: Colors.white, width: 3),
-                boxShadow: const [
-                  BoxShadow(
-                    color: Color(0x15000000),
-                    blurRadius: 8,
-                    offset: Offset(0, 3),
-                  ),
-                ],
-              ),
-              child: ClipOval(
-                child: imageUrl == null || imageUrl.isEmpty
-                    ? _buildFallbackInitial()
-                    : imageUrl.startsWith('http')
-                    ? Image.network(
-                        imageUrl,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => _buildFallbackInitial(),
-                      )
-                    : Image.file(
-                        File(imageUrl),
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => _buildFallbackInitial(),
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                Container(
+                  width: 96,
+                  height: 96,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: AppColors.primary,
+                    border: Border.all(color: Colors.white, width: 3),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Color(0x15000000),
+                        blurRadius: 8,
+                        offset: Offset(0, 3),
                       ),
-              ),
+                    ],
+                  ),
+                  child: ClipOval(
+                    child: hasPhoto
+                        ? _buildAvatarImage(imageUrl)
+                        : _buildFallbackInitial(),
+                  ),
+                ),
+                if (widget.isUploadingPhoto)
+                  Container(
+                    width: 96,
+                    height: 96,
+                    decoration: const BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: Color(0x88000000),
+                    ),
+                    child: const Center(
+                      child: SizedBox(
+                        width: 24,
+                        height: 24,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2.5,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
             ),
           ),
           const VGap(12),
 
-          // Nama tetap tampil; berubah menjadi kolom input saat diedit.
           if (_isEditingName) _buildNameEditor() else _buildNameDisplay(),
 
-          // Sembunyikan Bergabung dan tombol foto selama edit nama.
           if (!_isEditingName) ...[
             if (widget.profile.joinedAt != null) ...[
               const SizedBox(height: 8),
@@ -433,7 +508,9 @@ class _ProfileCardState extends State<_ProfileCard> {
             ],
             const VGap(14),
             SecondaryButton(
-              label: hasPhoto ? 'Ubah Foto Profil' : 'Tambah Foto Profil',
+              label: widget.isUploadingPhoto
+                  ? 'Memproses Foto...'
+                  : (hasPhoto ? 'Ubah Foto Profil' : 'Tambah Foto Profil'),
               onPressed: widget.onTapEditPhoto,
             ),
           ],
@@ -660,9 +737,6 @@ class _AccountCard extends StatelessWidget {
   }
 }
 
-/// Kolom Password: bisa dilihat (tombol mata) tetapi tidak bisa diubah.
-/// Yang ditampilkan adalah password yang diketik saat login di sesi ini
-/// (hanya di memori). Otomatis tersembunyi lagi setelah beberapa detik.
 class _PasswordField extends StatefulWidget {
   const _PasswordField();
 

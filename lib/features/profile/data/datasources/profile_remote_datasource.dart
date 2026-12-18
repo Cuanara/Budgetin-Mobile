@@ -7,10 +7,22 @@ import '../../domain/entities/user_profile.dart';
 abstract class ProfileRemoteDataSource {
   Future<UserProfile> getProfile();
 
-  Future<void> updatePreference(
-    NotificationPreference preference,
-    bool value,
-  );
+  Future<UserProfile> updateProfile({
+    required String userId,
+    required String name,
+    String? occupation,
+    String? phoneNumber,
+  });
+
+  Future<UserProfile> patchProfile({
+    required String userId,
+    String? name,
+    String? occupation,
+    String? phoneNumber,
+    String? avatarFilePath,
+  });
+
+  Future<void> updatePreference(NotificationPreference preference, bool value);
 
   Future<void> changePassword({
     required String currentPassword,
@@ -35,34 +47,75 @@ class ProfileRemoteDataSourceImpl implements ProfileRemoteDataSource {
   Future<UserProfile> getProfile() async {
     try {
       final response = await _dio.get(ApiEndpoint.me);
-      final user = _extractUserMap(response.data);
+      return _mapUserResponse(response.data);
+    } on DioException catch (e) {
+      throw mapDioException(e);
+    }
+  }
 
-      final joinedValue = _firstValue(
-        user,
-        ['joined_at', 'created_at', 'joinedAt', 'createdAt'],
+  @override
+  Future<UserProfile> updateProfile({
+    required String userId,
+    required String name,
+    String? occupation,
+    String? phoneNumber,
+  }) async {
+    try {
+      final cleanId = userId.trim();
+      final body = <String, dynamic>{
+        'name': name.trim(),
+        if (occupation != null) 'occupation': occupation.trim(),
+        if (phoneNumber != null) 'phone_number': phoneNumber.trim(),
+      };
+
+      final response = await _dio.put<dynamic>(
+        '/users/$cleanId',
+        data: body,
       );
 
-      final joinedAt = joinedValue == null
-          ? null
-          : DateTime.tryParse(joinedValue.toString());
+      return _mapUserResponse(
+        response.data,
+        fallbackId: cleanId,
+      );
+    } on DioException catch (e) {
+      throw mapDioException(e);
+    }
+  }
 
-      return UserProfile(
-        id: _stringValue(user, ['id']),
-        name: _stringValue(user, ['name']),
-        email: _stringValue(user, ['email']),
-        occupation: _nullableString(
-          _firstValue(user, ['occupation', 'job']),
-        ),
-        joinedAt: joinedAt,
-        photoUrl: _nullableString(
-          _firstValue(user, [
-            'photo_url',
-            'avatar_url',
-            'profile_photo_url',
-            'photoUrl',
-          ]),
-        ),
-        preferences: Map.of(_localPreferences),
+  @override
+  Future<UserProfile> patchProfile({
+    required String userId,
+    String? name,
+    String? occupation,
+    String? phoneNumber,
+    String? avatarFilePath,
+  }) async {
+    try {
+      final cleanId = userId.trim();
+      final hasFile =
+          avatarFilePath != null && avatarFilePath.trim().isNotEmpty;
+
+      final dynamic payload = hasFile
+          ? FormData.fromMap({
+              if (name != null) 'name': name.trim(),
+              if (occupation != null) 'occupation': occupation.trim(),
+              if (phoneNumber != null) 'phone_number': phoneNumber.trim(),
+              'avatar': await MultipartFile.fromFile(avatarFilePath.trim()),
+            })
+          : <String, dynamic>{
+              if (name != null) 'name': name.trim(),
+              if (occupation != null) 'occupation': occupation.trim(),
+              if (phoneNumber != null) 'phone_number': phoneNumber.trim(),
+            };
+
+      final response = await _dio.patch<dynamic>(
+        '/users/$cleanId',
+        data: payload,
+      );
+
+      return _mapUserResponse(
+        response.data,
+        fallbackId: cleanId,
       );
     } on DioException catch (e) {
       throw mapDioException(e);
@@ -98,6 +151,70 @@ class ProfileRemoteDataSourceImpl implements ProfileRemoteDataSource {
     }
   }
 
+  UserProfile _mapUserResponse(
+    dynamic responseData, {
+    String fallbackId = '',
+  }) {
+    final user = _extractUserMap(responseData);
+
+    final joinedValue = _firstValue(user, [
+      'joined_at',
+      'created_at',
+      'joinedAt',
+      'createdAt',
+    ]);
+
+    final joinedAt = joinedValue == null
+        ? null
+        : DateTime.tryParse(joinedValue.toString());
+
+    final id = _stringValue(user, ['id']);
+
+    return UserProfile(
+      id: id.isNotEmpty ? id : fallbackId,
+      name: _stringValue(user, ['name']),
+      email: _stringValue(user, ['email']),
+      occupation: _nullableString(_firstValue(user, ['occupation', 'job'])),
+      phoneNumber: _nullableString(
+        _firstValue(user, ['phone_number', 'phoneNumber', 'phone']),
+      ),
+      joinedAt: joinedAt,
+      photoUrl: _resolveAvatarUrl(
+        _firstValue(user, [
+          'avatar',
+          'photo_url',
+          'avatar_url',
+          'profile_photo_url',
+          'photoUrl',
+        ]),
+      ),
+      preferences: Map.of(_localPreferences),
+    );
+  }
+
+  String? _resolveAvatarUrl(Object? rawValue) {
+    final raw = rawValue?.toString().trim();
+    if (raw == null || raw.isEmpty) return null;
+
+    final normalized = raw.replaceAll(r'\/', '/');
+
+    if (normalized.startsWith('http://') || normalized.startsWith('https://')) {
+      return normalized;
+    }
+
+    final baseUri = Uri.tryParse(_dio.options.baseUrl);
+    final origin =
+        (baseUri != null && baseUri.hasScheme && baseUri.host.isNotEmpty)
+            ? '${baseUri.scheme}://${baseUri.host}${baseUri.hasPort ? ':${baseUri.port}' : ''}'
+            : '';
+
+    if (origin.isEmpty) return normalized;
+
+    final cleanPath =
+        normalized.startsWith('/') ? normalized : '/storage/$normalized';
+    return '$origin$cleanPath';
+  }
+
   Map<String, dynamic> _extractUserMap(dynamic responseData) {
     dynamic current = responseData;
 
@@ -124,10 +241,7 @@ class ProfileRemoteDataSourceImpl implements ProfileRemoteDataSource {
     );
   }
 
-  Object? _firstValue(
-    Map<String, dynamic> map,
-    List<String> keys,
-  ) {
+  Object? _firstValue(Map<String, dynamic> map, List<String> keys) {
     for (final key in keys) {
       final value = map[key];
       if (value != null) return value;
@@ -135,10 +249,7 @@ class ProfileRemoteDataSourceImpl implements ProfileRemoteDataSource {
     return null;
   }
 
-  String _stringValue(
-    Map<String, dynamic> map,
-    List<String> keys,
-  ) {
+  String _stringValue(Map<String, dynamic> map, List<String> keys) {
     return _firstValue(map, keys)?.toString() ?? '';
   }
 

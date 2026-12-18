@@ -6,6 +6,7 @@ import 'package:get/get.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../routes/app_routes.dart';
+import '../../../../shared/widgets/logout_confirm_dialog.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../notification/presentation/controllers/notification_controller.dart';
 import '../controllers/profile_controller.dart';
@@ -25,15 +26,25 @@ class AccountMenuButton extends StatelessWidget {
     Get.delete<ProfileController>(force: true);
   }
 
+  Future<void> _confirmLogout(BuildContext context) async {
+    final confirmed = await showLogoutConfirmDialog(context);
+
+    if (confirmed != true) return;
+
+    await _logout();
+  }
+
   String _displayName(String? fallback) {
     // profile.name berisi nama pilihan lokal jika sudah tersimpan,
     // atau nama dari backend sebagai fallback.
     final profileName = fallback?.trim();
+
     if (profileName != null && profileName.isNotEmpty) {
       return profileName;
     }
 
     final googleName = GoogleAuthService.currentProfile?.name?.trim();
+
     if (googleName != null && googleName.isNotEmpty) {
       return googleName;
     }
@@ -42,20 +53,20 @@ class AccountMenuButton extends StatelessWidget {
   }
 
   String? _displayPhoto(String? profilePhoto) {
-  final appPhoto = profilePhoto?.trim();
+    final appPhoto = profilePhoto?.trim();
 
-  if (appPhoto != null && appPhoto.isNotEmpty) {
-    return appPhoto;
+    if (appPhoto != null && appPhoto.isNotEmpty) {
+      return appPhoto;
+    }
+
+    final googlePhoto = GoogleAuthService.currentProfile?.photoUrl?.trim();
+
+    if (googlePhoto != null && googlePhoto.isNotEmpty) {
+      return googlePhoto;
+    }
+
+    return null;
   }
-
-  final googlePhoto = GoogleAuthService.currentProfile?.photoUrl?.trim();
-
-  if (googlePhoto != null && googlePhoto.isNotEmpty) {
-    return googlePhoto;
-  }
-
-  return null;
-}
 
   String _displayInitial(String name, String? fallback) {
     final trimmedName = name.trim();
@@ -85,16 +96,21 @@ class AccountMenuButton extends StatelessWidget {
       surfaceTintColor: Colors.transparent,
       shadowColor: Colors.black26,
       elevation: 8,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      constraints: const BoxConstraints(minWidth: 240, maxWidth: 240),
-      onSelected: (action) {
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+      ),
+      constraints: const BoxConstraints(
+        minWidth: 240,
+        maxWidth: 240,
+      ),
+      onSelected: (action) async {
         switch (action) {
           case _AccountAction.settings:
             Get.toNamed(AppRoutes.profile);
             break;
 
           case _AccountAction.logout:
-            _logout();
+            await _confirmLogout(context);
             break;
         }
       },
@@ -102,11 +118,18 @@ class AccountMenuButton extends StatelessWidget {
         final profile = profileController.profile.value;
         final displayName = _displayName(profile?.name);
         final displayPhoto = _displayPhoto(profile?.photoUrl);
-        final displayInitial = _displayInitial(displayName, profile?.initial);
-        final googleEmail = GoogleAuthService.currentProfile?.email?.trim();
-        final displayEmail = googleEmail != null && googleEmail.isNotEmpty
-            ? googleEmail
-            : (profile?.email ?? '').trim();
+        final displayInitial = _displayInitial(
+          displayName,
+          profile?.initial,
+        );
+
+        final googleEmail =
+            GoogleAuthService.currentProfile?.email?.trim();
+
+        final displayEmail =
+            googleEmail != null && googleEmail.isNotEmpty
+                ? googleEmail
+                : (profile?.email ?? '').trim();
 
         return [
           PopupMenuItem<_AccountAction>(
@@ -177,14 +200,21 @@ class AccountMenuButton extends StatelessWidget {
             value: _AccountAction.logout,
             padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+              padding: const EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: 12,
+              ),
               decoration: BoxDecoration(
                 color: AppColors.errorBg,
                 borderRadius: BorderRadius.circular(12),
               ),
               child: const Row(
                 children: [
-                  Icon(Icons.logout, size: 18, color: AppColors.error),
+                  Icon(
+                    Icons.logout,
+                    size: 18,
+                    color: AppColors.error,
+                  ),
                   SizedBox(width: 12),
                   Text(
                     'Keluar',
@@ -215,7 +245,11 @@ class AccountMenuButton extends StatelessWidget {
 }
 
 class _Avatar extends StatelessWidget {
-  const _Avatar({required this.initial, required this.size, this.photoUrl});
+  const _Avatar({
+    required this.initial,
+    required this.size,
+    this.photoUrl,
+  });
 
   final String initial;
   final double size;
@@ -238,20 +272,20 @@ class _Avatar extends StatelessWidget {
         child: !hasPhoto
             ? _buildInitial()
             : normalizedPhotoUrl!.startsWith('http')
-            ? Image.network(
-                normalizedPhotoUrl,
-                width: size,
-                height: size,
-                fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => _buildInitial(),
-              )
-            : Image.file(
-                File(normalizedPhotoUrl),
-                width: size,
-                height: size,
-                fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => _buildInitial(),
-              ),
+                ? Image.network(
+                    normalizedPhotoUrl,
+                    width: size,
+                    height: size,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => _buildInitial(),
+                  )
+                : Image.file(
+                    File(normalizedPhotoUrl),
+                    width: size,
+                    height: size,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => _buildInitial(),
+                  ),
       ),
     );
   }
