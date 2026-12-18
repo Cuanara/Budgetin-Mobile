@@ -32,12 +32,7 @@ class MonthlyExpenseModel {
       month: month,
       percent: percentOverride ?? percent,
       total: total,
-      // Backend belum mengirim rincian kategori: tampilkan satu baris total
-      // supaya popup tidak salah menulis "belum ada pengeluaran".
-      // Hapus dua baris di bawah ini kalau backend sudah mengirim kategori.
-      categories: (cats.isEmpty && total > 0)
-          ? [MonthCategoryExpense(name: 'Total pengeluaran', amount: total)]
-          : cats,
+      categories: cats,
     );
   }
 }

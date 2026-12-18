@@ -42,7 +42,7 @@ class DashboardHeader extends StatelessWidget {
             Icon(Icons.home_outlined, size: 22, color: AppColors.textPrimary),
             SizedBox(width: 6),
             Text(
-              'Beranda',
+              'Dashboard',
               style: TextStyle(
                 fontSize: 24,
                 fontWeight: FontWeight.w800,
