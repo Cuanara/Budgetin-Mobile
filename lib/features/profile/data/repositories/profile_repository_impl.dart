@@ -78,4 +78,9 @@ class ProfileRepositoryImpl implements ProfileRepository {
       return unit;
     });
   }
+
+  @override
+  Future<Either<Failure, UserProfile>> deleteAvatar() {
+    return guardCall(() => remote.deleteAvatar());
+  }
 }
