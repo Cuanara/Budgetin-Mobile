@@ -1,4 +1,5 @@
 import 'package:budgetin_mobile/core/network/dio_client.dart';
+import 'package:budgetin_mobile/features/notification/data/services/local_notification_service.dart';
 import 'package:budgetin_mobile/features/notification/domain/usecases/delete_notification_usecase.dart';
 import 'package:budgetin_mobile/features/profile/domain/usecases/change_password_usecase.dart';
 import 'package:get/get.dart';
@@ -20,9 +21,12 @@ import '../../features/profile/presentation/controllers/profile_controller.dart'
 class AccountBinding extends Bindings {
   @override
   void dependencies() {
-    // Notifikasi (data contoh: ganti ke RemoteDataSourceImpl saat endpoint tersedia)
+    // Notifikasi
     Get.lazyPut<NotificationRemoteDataSource>(
-      () => NotificationMockDataSource(),
+      () => NotificationRemoteDataSourceImpl(
+        Get.find<DioClient>().dio,
+        fallback: NotificationMockDataSource(),
+      ),
       fenix: true,
     );
     Get.lazyPut<NotificationRepository>(
@@ -54,6 +58,14 @@ class AccountBinding extends Bindings {
         Get.find<DeleteNotificationUseCase>(),
       ),
       fenix: true,
+    );
+
+    LocalNotificationService.instance.init(
+      onTokenReady: (token, platform) =>
+          Get.find<NotificationRemoteDataSource>().registerDeviceToken(
+            token: token,
+            platform: platform,
+          ),
     );
 
     // Profil
@@ -97,6 +109,7 @@ class AccountBinding extends Bindings {
               phoneNumber: params.phoneNumber,
               avatarFilePath: params.avatarFilePath,
             ),
+        onDeleteAvatar: () => Get.find<ProfileRepository>().deleteAvatar(),
       ),
       fenix: true,
     );

@@ -54,6 +54,7 @@ class ProfileController extends GetxController {
     this._changePassword, {
     this.onPutProfile,
     this.onPatchProfile,
+    this.onDeleteAvatar,
   });
 
   final GetProfileUseCase _getProfile;
@@ -65,6 +66,8 @@ class ProfileController extends GetxController {
 
   final Future<Either<Failure, UserProfile>> Function(PatchUserProfileParams)?
       onPatchProfile;
+
+  final Future<Either<Failure, UserProfile>> Function()? onDeleteAvatar;
 
   final isChangingPassword = false.obs;
   final isSavingProfile = false.obs;
@@ -393,12 +396,33 @@ class ProfileController extends GetxController {
     }
   }
 
+  /// Menghapus foto profil (`DELETE /api/users/avatar`).
   Future<void> deleteAvatar() async {
     final current = profile.value;
     if (current == null) return;
 
     try {
       isUploadingPhoto.value = true;
+
+      if (onDeleteAvatar != null) {
+        final deleteResult = await onDeleteAvatar!();
+        String? deleteError;
+        UserProfile? updatedUser;
+
+        deleteResult.fold(
+          (failure) => deleteError = failure.message,
+          (data) => updatedUser = data,
+        );
+
+        if (deleteError != null) {
+          AppToast.error(deleteError!);
+          return;
+        }
+
+        _remotePhotoUrl = updatedUser?.photoUrl;
+      } else {
+        _remotePhotoUrl = null;
+      }
 
       final preferences = await SharedPreferences.getInstance();
       final key = _avatarPathKey(current);

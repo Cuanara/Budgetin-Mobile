@@ -22,6 +22,8 @@ abstract class ProfileRemoteDataSource {
     String? avatarFilePath,
   });
 
+  Future<UserProfile> deleteAvatar();
+
   Future<void> updatePreference(NotificationPreference preference, bool value);
 
   Future<void> changePassword({
@@ -146,6 +148,16 @@ class ProfileRemoteDataSourceImpl implements ProfileRemoteDataSource {
           'password_confirmation': passwordConfirmation,
         },
       );
+    } on DioException catch (e) {
+      throw mapDioException(e);
+    }
+  }
+
+  @override
+  Future<UserProfile> deleteAvatar() async {
+    try {
+      final response = await _dio.delete<dynamic>('/users/avatar');
+      return _mapUserResponse(response.data);
     } on DioException catch (e) {
       throw mapDioException(e);
     }
