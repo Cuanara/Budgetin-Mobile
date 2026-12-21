@@ -369,6 +369,10 @@ class _Tile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final titleText =
+        item.title.trim().isEmpty ? 'Tanpa keterangan' : item.title.trim();
+    final noteText = (item.note ?? '').trim();
+
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(12),
@@ -381,7 +385,7 @@ class _Tile extends StatelessWidget {
               children: [
                 Expanded(
                   child: Text(
-                    item.title,
+                    titleText,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
@@ -412,11 +416,29 @@ class _Tile extends StatelessWidget {
                 color: AppColors.textSecondary,
               ),
             ),
+            if (noteText.isNotEmpty && noteText != titleText) ...[
+              const SizedBox(height: 4),
+              Text(
+                noteText,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 11,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            ],
             const SizedBox(height: 8),
             Wrap(
               spacing: 6,
               runSpacing: 6,
-              children: [_Tag(item.typeLabel), _Tag(item.category)],
+              children: [
+                _Tag(item.typeLabel, softGreen: true),
+                _Tag(
+                  HistoryController.normalizeCategory(item.category),
+                  softGreen: true,
+                ),
+              ],
             ),
           ],
         ),
@@ -426,28 +448,43 @@ class _Tile extends StatelessWidget {
 }
 
 class _Tag extends StatelessWidget {
-  const _Tag(this.text, {this.filled = false});
+  const _Tag(
+    this.text, {
+    this.filled = false,
+    this.softGreen = false,
+  });
 
   final String text;
   final bool filled;
+  final bool softGreen;
 
   @override
   Widget build(BuildContext context) {
+    final backgroundColor = softGreen
+        ? const Color(0xFFEAF4EE)
+        : (filled ? AppColors.fieldFill : Colors.white);
+    final borderColor = softGreen
+        ? const Color(0xFFEAF4EE)
+        : AppColors.inputBorder;
+    final textColor = softGreen
+        ? const Color(0xFF164D39)
+        : AppColors.textPrimary;
+
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
       decoration: BoxDecoration(
-        color: filled ? AppColors.fieldFill : Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.inputBorder),
+        color: backgroundColor,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: borderColor),
       ),
       child: Text(
         text,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 11,
           fontWeight: FontWeight.w600,
-          color: AppColors.textPrimary,
+          color: textColor,
         ),
       ),
     );

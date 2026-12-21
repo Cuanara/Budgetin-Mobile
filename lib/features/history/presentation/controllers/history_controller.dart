@@ -30,11 +30,24 @@ class HistoryController extends GetxController {
   bool get hasActiveFilter =>
       dateFrom.value != null || dateTo.value != null || category.value != null;
 
+  static String normalizeCategory(String? raw) {
+    final trimmed = (raw ?? '').trim();
+    return trimmed.isEmpty ? 'Lainnya' : trimmed;
+  }
+
   /// Daftar kategori unik dari data, untuk dropdown filter.
   List<String> get categories {
-    final set = <String>{for (final t in items) t.category};
+    final set = <String>{
+      for (final t in items) normalizeCategory(t.category),
+    };
     final list = set.toList()
-      ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+      ..sort((a, b) {
+        final aIsOther = a.toLowerCase() == 'lainnya';
+        final bIsOther = b.toLowerCase() == 'lainnya';
+        if (aIsOther && !bIsOther) return 1;
+        if (!aIsOther && bIsOther) return -1;
+        return a.toLowerCase().compareTo(b.toLowerCase());
+      });
     return list;
   }
 
@@ -42,14 +55,16 @@ class HistoryController extends GetxController {
     final q = query.value.trim().toLowerCase();
     final from = dateFrom.value;
     final to = dateTo.value;
-    final cat = category.value;
+    final cat = category.value?.trim().toLowerCase();
 
     DateTime onlyDay(DateTime d) => DateTime(d.year, d.month, d.day);
 
     final list = items.where((t) {
       if (tab.value == HistoryTab.income && !t.isIncome) return false;
       if (tab.value == HistoryTab.expense && t.isIncome) return false;
-      if (cat != null && t.category != cat) return false;
+
+      final itemCategory = normalizeCategory(t.category);
+      if (cat != null && itemCategory.toLowerCase() != cat) return false;
 
       final d = onlyDay(t.date);
       if (from != null && d.isBefore(onlyDay(from))) return false;
@@ -57,7 +72,7 @@ class HistoryController extends GetxController {
 
       if (q.isNotEmpty) {
         final hit = t.title.toLowerCase().contains(q) ||
-            t.category.toLowerCase().contains(q) ||
+            itemCategory.toLowerCase().contains(q) ||
             (t.note ?? '').toLowerCase().contains(q);
         if (!hit) return false;
       }
@@ -112,14 +127,10 @@ class HistoryController extends GetxController {
 
     if (error != null) {
       debugPrint('❌ [History] hapus gagal: $error');
-      // Muat ulang supaya daftar tetap sesuai server
-      // (misalnya transaksi sudah terhapus dari perangkat lain).
       await load(silent: true);
       return error;
     }
 
-    // Backend menyesuaikan saldo wallet dan target tabungan,
-    // jadi semua halaman yang bergantung padanya dimuat ulang.
     await load(silent: true);
 
     if (Get.isRegistered<TransactionController>()) {

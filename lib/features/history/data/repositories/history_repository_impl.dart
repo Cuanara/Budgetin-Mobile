@@ -29,36 +29,34 @@ class HistoryRepositoryImpl implements HistoryRepository {
     });
   }
 
-  HistoryTransaction _map(RecentTransactionModel m) {
+ HistoryTransaction _map(RecentTransactionModel m) {
     final date = DateTime.tryParse(m.transactionDate ?? '') ?? DateTime.now();
     final category = _resolveCategory(m);
-    final note = (m.note == null || m.note!.trim().isEmpty) ? null : m.note;
+    final cleanTitle = m.description.trim();
+    final cleanNote = (m.note ?? '').trim();
 
     return HistoryTransaction(
       id: m.id,
-      title: m.description.isEmpty ? 'Tanpa keterangan' : m.description,
+      title: cleanTitle.isEmpty ? 'Tanpa keterangan' : cleanTitle,
       amount: m.amount,
       isIncome: m.isIncome,
       category: category,
       date: date,
       createdAt: DateTime.tryParse(m.createdAt ?? '') ?? date,
-      note: note,
+      note: cleanNote.isEmpty ? null : cleanNote,
     );
   }
 
   String _resolveCategory(RecentTransactionModel m) {
-    // Contoh jika di model ada flag/field khusus dari API:
-    // if (m.isFromSaving || m.savingId != null) {
-    //   return 'Tabungan';
-    // }
+    final rawCategory = m.category?.trim() ?? '';
+    if (rawCategory.isNotEmpty) {
+      return rawCategory;
+    }
 
-    final trimmed = m.category?.trim().toLowerCase() ?? '';
     final desc = m.description.trim().toLowerCase();
     final note = m.note?.trim().toLowerCase() ?? '';
 
     final isSaving =
-        trimmed.contains('tabungan') ||
-        trimmed.contains('wallet') ||
         desc.contains('tabungan') ||
         desc.contains('wallet') ||
         note.contains('tabungan') ||
@@ -68,6 +66,6 @@ class HistoryRepositoryImpl implements HistoryRepository {
       return 'Tabungan';
     }
 
-    return 'Budget Bulanan';
+    return m.isIncome ? 'Budget Bulanan' : 'Lainnya';
   }
 }
