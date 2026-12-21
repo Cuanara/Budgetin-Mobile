@@ -67,21 +67,23 @@ class Wishlist {
     return WishlistPhase.delayEnded;
   }
 
-  Wishlist copyWith({
-    WishlistStatus? status,
-    bool? delayDecided,
-    bool? remindWhenFunded,
-  }) => Wishlist(
-    id: id,
-    name: name,
-    link: link,
-    targetAmount: targetAmount,
-    savedAmount: savedAmount,
-    category: category,
-    delayDays: delayDays,
-    createdAt: createdAt,
-    status: status ?? this.status,
-    delayDecided: delayDecided ?? this.delayDecided,
-    remindWhenFunded: remindWhenFunded ?? this.remindWhenFunded,
-  );
+ Wishlist copyWith({
+  int? savedAmount,
+  WishlistStatus? status,
+  bool? delayDecided,
+  bool? remindWhenFunded,
+}) =>
+    Wishlist(
+      id: id,
+      name: name,
+      link: link,
+      targetAmount: targetAmount,
+      savedAmount: savedAmount ?? this.savedAmount,
+      category: category,
+      delayDays: delayDays,
+      createdAt: createdAt,
+      status: status ?? this.status,
+      delayDecided: delayDecided ?? this.delayDecided,
+      remindWhenFunded: remindWhenFunded ?? this.remindWhenFunded,
+    );
 }

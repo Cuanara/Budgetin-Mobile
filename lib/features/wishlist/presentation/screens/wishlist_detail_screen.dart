@@ -1,3 +1,5 @@
+import 'package:budgetin_mobile/features/wishlist/presentation/widgets/restore_wishlist_dialog.dart';
+import 'package:budgetin_mobile/shared/widgets/app_page_header.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -5,7 +7,6 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/formatter.dart';
 import '../../../../shared/navigation/bottom_nav_router.dart';
 import '../../../../shared/widgets/app_bottom_nav.dart';
-import '../../../../shared/widgets/brand_logo.dart';
 import '../../../notification/presentation/widgets/notification_bell.dart';
 import '../../../profile/presentation/widgets/account_menu_button.dart';
 import '../../domain/entities/wishlist.dart';
@@ -54,20 +55,25 @@ class _WishlistDetailScreenState extends State<WishlistDetailScreen> {
     Get.back<dynamic>(result: 'archived');
   }
 
-  Future<void> _delete(Wishlist item) async {
-    final success = await _actions.delete(
-      context,
-      id: item.id,
-      name: item.name,
-      price: item.targetAmount,
-    );
+  /// Mewujudkan wishlist: menghapus dari daftar aktif & mencatat ke riwayat pengeluaran.
+  Future<void> _fulfill(Wishlist item) async {
+    final success = await _actions.fulfill(context, item);
 
-    if (success && mounted) {
-      Get.back<dynamic>();
-    }
+    if (!success || !mounted) return;
+
+    Get.back<dynamic>(result: 'fulfilled');
   }
 
   Future<void> _restore(Wishlist item) async {
+    final confirmed = await showRestoreWishlistDialog(
+      context,
+      name: item.name,
+      price: item.targetAmount,
+      mode: WishlistRestoreMode.continueDelay,
+    );
+
+    if (confirmed != true || !mounted) return;
+
     final success = await _actions.restore(id: item.id, name: item.name);
 
     if (!success || !mounted) return;
@@ -84,96 +90,38 @@ class _WishlistDetailScreenState extends State<WishlistDetailScreen> {
     setState(() {});
   }
 
-  Widget _buildHeader() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Row(
-          children: [
-            Expanded(
-              child: Align(alignment: Alignment.centerLeft, child: BrandLogo()),
-            ),
-            NotificationBell(size: 40),
-            SizedBox(width: 8),
-            AccountMenuButton(size: 40),
-          ],
+  Widget _buildArchiveButton(Wishlist item) {
+    if (item.status == WishlistStatus.archived) {
+      return const SizedBox.shrink();
+    }
+
+    return SizedBox(
+      height: 36,
+      child: ElevatedButton(
+        onPressed: () => _archive(item),
+        style: ElevatedButton.styleFrom(
+          backgroundColor: AppColors.primary,
+          foregroundColor: Colors.white,
+          elevation: 0,
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          shape: const StadiumBorder(),
         ),
-        const SizedBox(height: 14),
-        Text(
-          Formatter.longDate(DateTime.now()),
-          style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
+        child: const Text(
+          'Arsipkan Wishlist Ini',
+          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
         ),
-        const SizedBox(height: 4),
-        const Row(
-          children: [
-            Icon(Icons.favorite_border, size: 22, color: AppColors.textPrimary),
-            SizedBox(width: 6),
-            Text(
-              'Detail Wishlist',
-              style: TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.w800,
-                color: AppColors.textPrimary,
-              ),
-            ),
-          ],
-        ),
-      ],
+      ),
     );
   }
 
-  Widget _buildBackAndArchiveRow(Wishlist item) {
-    final isArchived = item.status == WishlistStatus.archived;
-
-    return Row(
-      children: [
-        InkWell(
-          onTap: () => Get.back<dynamic>(),
-          borderRadius: BorderRadius.circular(12),
-          child: const Padding(
-            padding: EdgeInsets.symmetric(vertical: 4),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  Icons.chevron_left_rounded,
-                  size: 20,
-                  color: AppColors.primary,
-                ),
-                SizedBox(width: 2),
-                Text(
-                  'Wishlist',
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w500,
-                    color: AppColors.primary,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-        if (!isArchived) ...[
-          const Spacer(),
-          SizedBox(
-            height: 34,
-            child: ElevatedButton(
-              onPressed: () => _archive(item),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primary,
-                foregroundColor: Colors.white,
-                elevation: 0,
-                padding: const EdgeInsets.symmetric(horizontal: 14),
-                shape: const StadiumBorder(),
-              ),
-              child: const Text(
-                'Arsipkan Wishlist Ini',
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-              ),
-            ),
-          ),
-        ],
-      ],
+  Widget _buildHeader({Wishlist? item}) {
+    return AppPageHeader(
+      date: Formatter.longDate(DateTime.now()),
+      title: 'Detail Wishlist',
+      titleIcon: Icons.favorite_border,
+      actions: const [NotificationBell(size: 40), AccountMenuButton(size: 40)],
+      showBackButton: true,
+      backTrailing: item == null ? null : _buildArchiveButton(item),
     );
   }
 
@@ -258,6 +206,10 @@ class _WishlistDetailScreenState extends State<WishlistDetailScreen> {
   }
 
   /// Tombol berubah berdasarkan jenis barang, masa tunda, dan kecukupan saldo.
+  /// - Non-Barang: tidak pernah menampilkan tombol "Arahkan Ke Link Pembelian".
+  /// - Barang: menampilkan tombol "Arahkan Ke Link Pembelian" (nonaktif jika
+  ///   masa tunda belum selesai atau saldo belum cukup; aktif & muncul
+  ///   "Sudah Mewujudkan Wishlist Ini!" jika masa tunda selesai & saldo cukup).
   Widget _buildActionArea(Wishlist item, {required int savingsBalance}) {
     if (item.status == WishlistStatus.archived) {
       return _buildFilledButton(
@@ -307,7 +259,7 @@ class _WishlistDetailScreenState extends State<WishlistDetailScreen> {
     if (!isGoods) {
       return _buildFilledButton(
         label: 'Sudah Mewujudkan Wishlist Ini!',
-        onPressed: () => _archive(item),
+        onPressed: () => _fulfill(item),
       );
     }
 
@@ -319,7 +271,7 @@ class _WishlistDetailScreenState extends State<WishlistDetailScreen> {
         const SizedBox(height: 8),
         _buildOutlinedButton(
           label: 'Sudah Mewujudkan Wishlist Ini!',
-          onPressed: () => _archive(item),
+          onPressed: () => _fulfill(item),
         ),
       ],
     );
@@ -359,42 +311,48 @@ class _WishlistDetailScreenState extends State<WishlistDetailScreen> {
                 final detailError = _controller.detailErrorMessage.value;
                 final savingsBalance = _controller.savingsBalance.value;
 
+                if (item == null) {
+                  return ListView(
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+                    children: [
+                      _buildHeader(),
+                      const SizedBox(height: 14),
+                      if (isDetailLoading)
+                        const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 48),
+                          child: Center(child: CircularProgressIndicator()),
+                        )
+                      else
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 48),
+                          child: Text(
+                            detailError ?? 'Wishlist tidak ditemukan.',
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              fontSize: 13,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                        ),
+                    ],
+                  );
+                }
+
                 return ListView(
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
                   children: [
-                    _buildHeader(),
+                    _buildHeader(item: item),
                     const SizedBox(height: 14),
-                    if (item == null && isDetailLoading)
-                      const Padding(
-                        padding: EdgeInsets.symmetric(vertical: 48),
-                        child: Center(child: CircularProgressIndicator()),
-                      )
-                    else if (item == null)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 48),
-                        child: Text(
-                          detailError ?? 'Wishlist tidak ditemukan.',
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            fontSize: 13,
-                            color: AppColors.textSecondary,
-                          ),
-                        ),
-                      )
-                    else ...[
-                      _buildBackAndArchiveRow(item),
-                      const SizedBox(height: 10),
-                      _WishlistOverviewCard(item: item),
-                      const SizedBox(height: 10),
-                      _DelayInfoCard(item: item),
-                      const SizedBox(height: 10),
-                      _BalanceCheckCard(
-                        item: item,
-                        savingsBalance: savingsBalance,
-                      ),
-                      const SizedBox(height: 12),
-                      _buildActionArea(item, savingsBalance: savingsBalance),
-                    ],
+                    _WishlistOverviewCard(item: item),
+                    const SizedBox(height: 10),
+                    _DelayInfoCard(item: item),
+                    const SizedBox(height: 10),
+                    _BalanceCheckCard(
+                      item: item,
+                      savingsBalance: savingsBalance,
+                    ),
+                    const SizedBox(height: 12),
+                    _buildActionArea(item, savingsBalance: savingsBalance),
                   ],
                 );
               }),

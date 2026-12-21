@@ -114,7 +114,7 @@ class _WishlistFormDialogState extends State<WishlistFormDialog> {
                 const Text(
                   'Tambah wishlist',
                   style: TextStyle(
-                    fontSize: 14,
+                    fontSize: 18,
                     fontWeight: FontWeight.w800,
                     color: AppColors.textPrimary,
                   ),
@@ -247,7 +247,7 @@ class _WishlistFormDialogState extends State<WishlistFormDialog> {
                 const Text(
                   'Wishlist disimpan dulu. Notifikasi baru muncul saat masa tunda berakhir.',
                   style: TextStyle(
-                    fontSize: 12,
+                    fontSize: 11,
                     color: AppColors.textSecondary,
                   ),
                 ),
@@ -528,7 +528,7 @@ class _Field extends StatelessWidget {
           TextSpan(
             text: label,
             style: const TextStyle(
-              fontSize: 10,
+              fontSize: 12,
               fontWeight: FontWeight.w500,
               color: AppColors.textPrimary,
             ),

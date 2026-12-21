@@ -43,6 +43,7 @@ class _WishlistPaginatedListState extends State<WishlistPaginatedList> {
     }
 
     final count = _pageCount;
+
     if (count == 0) {
       _currentPage = 0;
     } else if (_currentPage >= count) {
@@ -84,6 +85,7 @@ class _WishlistPaginatedListState extends State<WishlistPaginatedList> {
 
     var start = currentPage - (buttonCount ~/ 2);
     if (start < 0) start = 0;
+
     if (start + buttonCount > totalPages) {
       start = totalPages - buttonCount;
     }
@@ -115,48 +117,59 @@ class _WishlistPaginatedListState extends State<WishlistPaginatedList> {
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
+
+      // Mengisi ruang kosong agar pagination terdorong ke bawah.
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        SizedBox(
-          key: _listTopKey,
-          height: 1,
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SizedBox(
+              key: _listTopKey,
+              height: 1,
+            ),
+            AnimatedSwitcher(
+              duration: const Duration(milliseconds: 180),
+              switchInCurve: Curves.easeOut,
+              switchOutCurve: Curves.easeIn,
+              transitionBuilder: (child, animation) {
+                return FadeTransition(
+                  opacity: animation,
+                  child: child,
+                );
+              },
+              child: Column(
+                key: ValueKey<int>(safePage),
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (var index = 0; index < pageItems.length; index++)
+                    Padding(
+                      padding: EdgeInsets.only(
+                        bottom: index == pageItems.length - 1 ? 0 : 12,
+                      ),
+                      child: WishlistCard(
+                        item: pageItems[index],
+                        onDetail: () => widget.onDetail(pageItems[index]),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
         ),
-        AnimatedSwitcher(
-          duration: const Duration(milliseconds: 180),
-          switchInCurve: Curves.easeOut,
-          switchOutCurve: Curves.easeIn,
-          transitionBuilder: (child, animation) {
-            return FadeTransition(
-              opacity: animation,
-              child: child,
-            );
-          },
-          child: Column(
-            key: ValueKey<int>(safePage),
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (var index = 0; index < pageItems.length; index++)
-                Padding(
-                  padding: EdgeInsets.only(
-                    bottom: index == pageItems.length - 1 ? 0 : 12,
-                  ),
-                  child: WishlistCard(
-                    item: pageItems[index],
-                    onDetail: () => widget.onDetail(pageItems[index]),
-                  ),
-                ),
-            ],
-          ),
-        ),
-        if (pageCount > 1) ...[
-          const SizedBox(height: 12),
-          _WishlistPageControls(
+
+        // Tetap tampil untuk daftar 1–2 item.
+        // Jika hanya ada satu halaman, angka 1 tampil dan panah nonaktif.
+        Padding(
+          padding: const EdgeInsets.only(top: 12),
+          child: _WishlistPageControls(
             currentPage: safePage,
             pages: _visiblePageNumbers(pageCount, safePage),
             onPrevious: () => _goToPage(safePage - 1),
             onNext: () => _goToPage(safePage + 1),
             onSelectPage: _goToPage,
           ),
-        ],
+        ),
       ],
     );
   }
@@ -230,9 +243,7 @@ class _PageArrow extends StatelessWidget {
           child: Icon(
             icon,
             size: 20,
-            color: enabled
-                ? AppColors.primary
-                : const Color(0xFF9CB2A8),
+            color: enabled ? AppColors.primary : const Color(0xFF9CB2A8),
           ),
         ),
       ),
@@ -257,9 +268,7 @@ class _PageNumberButton extends StatelessWidget {
       width: 27,
       height: 27,
       child: Material(
-        color: selected
-            ? AppColors.primary
-            : const Color(0xFFB8CDC3),
+        color: selected ? AppColors.primary : const Color(0xFFB8CDC3),
         shape: const CircleBorder(),
         child: InkWell(
           onTap: onTap,
@@ -270,9 +279,7 @@ class _PageNumberButton extends StatelessWidget {
               style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w600,
-                color: selected
-                    ? Colors.white
-                    : const Color(0xFF315C4A),
+                color: selected ? Colors.white : const Color(0xFF315C4A),
               ),
             ),
           ),

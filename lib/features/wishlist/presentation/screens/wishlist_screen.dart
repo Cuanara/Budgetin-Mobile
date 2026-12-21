@@ -1,4 +1,6 @@
+import 'package:budgetin_mobile/features/wishlist/presentation/widgets/restore_wishlist_dialog.dart';
 import 'package:budgetin_mobile/features/wishlist/presentation/widgets/wishlist_paginated_list.dart';
+import 'package:budgetin_mobile/features/wishlist/presentation/widgets/wishlist_saved_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -37,8 +39,8 @@ class WishlistScreen extends GetView<WishlistController> {
 
     if (error != null) {
       AppToast.error(error);
-    } else {
-      AppToast.success('Wishlist berhasil disimpan');
+    } else if (context.mounted) {
+      await showWishlistSavedDialog(context, input: input);
     }
   }
 
@@ -130,12 +132,16 @@ class WishlistScreen extends GetView<WishlistController> {
           ],
         ),
         const SizedBox(height: 12),
-        WishlistArchiveList(
+       WishlistArchiveList(
           items: [for (final wishlist in archived) wishlist.toArchivedItem()],
-          onDetail: (item) {
+          onRestore: (item, mode) {
             final wishlist = controller.byId(item.id);
             if (wishlist != null) {
-              _openDetail(context, wishlist);
+              _actions.restoreFromArchive(
+                context,
+                wishlist,
+                toSavings: mode == WishlistRestoreMode.toSavings,
+              );
             }
           },
           onDelete: (item) {
@@ -153,7 +159,6 @@ class WishlistScreen extends GetView<WishlistController> {
 
   Widget _buildActiveContent(
     BuildContext context, {
-    required List<Wishlist> list,
     required int pendingCount,
     required bool focusPending,
   }) {
@@ -193,21 +198,16 @@ class WishlistScreen extends GetView<WishlistController> {
           const SizedBox(height: 12),
         ],
 
-        WishlistSavingsCard(
-          balance: controller.savingsBalance.value,
-          needMore: controller.needMore,
+        Obx(
+          () => WishlistSavingsCard(
+            balance: controller.savingsBalance.value,
+            needMore: controller.needMore,
+          ),
         ),
         const SizedBox(height: 12),
 
-        // Opsi Urutkan terbuka inline di bawah baris pencarian.
         const WishlistSearchRow(),
         const SizedBox(height: 12),
-
-        WishlistPaginatedList(
-          items: list,
-          pageSize: 5,
-          onDetail: (wishlist) => _openDetail(context, wishlist),
-        ),
       ],
     );
   }
@@ -271,47 +271,71 @@ class WishlistScreen extends GetView<WishlistController> {
                   alignment: Alignment.topCenter,
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: _maxWidth),
-                    child: ListView(
+                    child: CustomScrollView(
                       physics: const AlwaysScrollableScrollPhysics(),
-                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-                      children: [
-                        AppPageHeader(
-                          date: Formatter.longDate(DateTime.now()),
-                          title: isArchive ? 'Arsip Wishlist' : 'Wishlist',
-                          titleIcon: Icons.favorite_border,
-                          actions: const [
-                            NotificationBell(size: 40),
-                            AccountMenuButton(size: 40),
-                          ],
+                      slivers: [
+                        SliverPadding(
+                          padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                          sliver: SliverToBoxAdapter(
+                            child: AppPageHeader(
+                              date: Formatter.longDate(DateTime.now()),
+                              title: isArchive ? 'Arsip Wishlist' : 'Wishlist',
+                              titleIcon: Icons.favorite_border,
+                              actions: const [
+                                NotificationBell(size: 40),
+                                AccountMenuButton(size: 40),
+                              ],
+                            ),
+                          ),
                         ),
-                        const SizedBox(height: 12),
-                        AnimatedSwitcher(
-                          duration: const Duration(milliseconds: 220),
-                          switchInCurve: Curves.easeOutCubic,
-                          switchOutCurve: Curves.easeInCubic,
-                          transitionBuilder: (child, animation) {
-                            final slideAnimation = Tween<Offset>(
-                              begin: const Offset(0, 0.02),
-                              end: Offset.zero,
-                            ).animate(animation);
 
-                            return FadeTransition(
-                              opacity: animation,
-                              child: SlideTransition(
-                                position: slideAnimation,
-                                child: child,
-                              ),
-                            );
-                          },
-                          child: isArchive
-                              ? _buildArchiveContent(context, archived)
-                              : _buildActiveContent(
-                                  context,
-                                  list: list,
-                                  pendingCount: pendingCount,
-                                  focusPending: focusPending,
-                                ),
+                        SliverPadding(
+                          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                          sliver: SliverToBoxAdapter(
+                            child: AnimatedSwitcher(
+                              duration: const Duration(milliseconds: 220),
+                              switchInCurve: Curves.easeOutCubic,
+                              switchOutCurve: Curves.easeInCubic,
+                              transitionBuilder: (child, animation) {
+                                final slideAnimation = Tween<Offset>(
+                                  begin: const Offset(0, 0.02),
+                                  end: Offset.zero,
+                                ).animate(animation);
+
+                                return FadeTransition(
+                                  opacity: animation,
+                                  child: SlideTransition(
+                                    position: slideAnimation,
+                                    child: child,
+                                  ),
+                                );
+                              },
+                              child: isArchive
+                                  ? _buildArchiveContent(context, archived)
+                                  : _buildActiveContent(
+                                      context,
+                                      pendingCount: pendingCount,
+                                      focusPending: focusPending,
+                                    ),
+                            ),
+                          ),
                         ),
+
+                        if (!isArchive)
+                          SliverPadding(
+                            padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                            sliver: SliverFillRemaining(
+                              hasScrollBody: false,
+                              child: WishlistPaginatedList(
+                                items: list,
+                                pageSize: 5,
+                                onDetail: (wishlist) =>
+                                    _openDetail(context, wishlist),
+                              ),
+                            ),
+                          )
+                        else
+                          const SliverToBoxAdapter(child: SizedBox(height: 24)),
                       ],
                     ),
                   ),

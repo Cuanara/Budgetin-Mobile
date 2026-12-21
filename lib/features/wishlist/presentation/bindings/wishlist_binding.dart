@@ -1,3 +1,4 @@
+import 'package:budgetin_mobile/features/savings/domain/usecases/get_savings_usecase.dart';
 import 'package:get/get.dart';
 
 import '../../../../core/network/dio_client.dart';
@@ -96,6 +97,7 @@ class WishlistBinding extends Bindings {
         Get.find<DeleteWishlistUseCase>(),
         Get.find<SetWishlistReminderUseCase>(),
         Get.find<RestoreWishlistUseCase>(),
+        Get.find<GetSavingsUseCase>(),
       ),
       fenix: true,
     );
