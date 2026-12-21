@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 
 import '../../../../core/errors/failure.dart';
 import '../../../../core/usecase/usecase.dart';
+import '../../../savings/domain/usecases/get_savings_usecase.dart';
 import '../../domain/entities/wishlist.dart';
 import '../../domain/entities/wishlist_input.dart';
 import '../../domain/usecases/add_wishlist_usecase.dart';
@@ -14,24 +15,11 @@ import '../../domain/usecases/get_wishlists_usecase.dart';
 import '../../domain/usecases/restore_wishlist_usecase.dart';
 import '../../domain/usecases/set_wishlist_reminder_usecase.dart';
 
-enum WishlistTab {
-  active,
-  archived,
-}
+enum WishlistTab { active, archived }
 
-enum WishlistQuickFilter {
-  delayPending,
-  delayFinished,
-  achieved,
-  notAchieved,
-}
+enum WishlistQuickFilter { delayPending, delayFinished, achieved, notAchieved }
 
-enum WishlistSort {
-  smallestBudget,
-  largestBudget,
-  oldest,
-  newest,
-}
+enum WishlistSort { smallestBudget, largestBudget, oldest, newest }
 
 class WishlistController extends GetxController {
   WishlistController(
@@ -43,6 +31,7 @@ class WishlistController extends GetxController {
     this._delete,
     this._setReminder,
     this._restore,
+    this._getSavings,
   );
 
   final GetWishlistsUseCase _getAll;
@@ -53,6 +42,9 @@ class WishlistController extends GetxController {
   final DeleteWishlistUseCase _delete;
   final SetWishlistReminderUseCase _setReminder;
   final RestoreWishlistUseCase _restore;
+
+  /// Mengambil target tabungan, termasuk saldo target Wishlist.
+  final GetSavingsUseCase _getSavings;
 
   /// Saran menabung dihitung untuk jangka waktu ini.
   static const suggestionDays = 30;
@@ -69,16 +61,16 @@ class WishlistController extends GetxController {
   final sort = WishlistSort.newest.obs;
   final query = ''.obs;
 
+  /// Menyimpan sisa hari masa tunda saat wishlist diarsipkan sebelum masa tunda selesai.
+  final pausedRemainingDays = <String, int>{}.obs;
+
   /// Wishlist yang sudah berhasil ditambahkan ke Tabungan pada sesi ini.
-  /// Penanda ini masih berlaku selama sesi aplikasi.
   final addedToSavingsIds = <String>{}.obs;
 
   /// Mode hanya menampilkan Wishlist yang menunggu keputusan.
   final onlyPending = false.obs;
 
-  /// Belum dipetakan ke saldo aktual dari API/fitur Tabungan.
-  /// Nilai 0 dipakai agar saldo contoh tidak menyebabkan status "cukup"
-  /// sebelum sumber saldo yang benar dihubungkan.
+  /// Saldo dari target tabungan Wishlist.
   final savingsBalance = 0.obs;
 
   List<Wishlist> get _activeItems {
@@ -112,6 +104,21 @@ class WishlistController extends GetxController {
     return null;
   }
 
+  Wishlist _withSharedSavingsBalance(Wishlist wishlist, int balance) {
+    if (wishlist.status != WishlistStatus.active) {
+      return wishlist;
+    }
+
+    return wishlist.copyWith(savedAmount: balance);
+  }
+
+  void _applySharedSavingsBalanceToItems() {
+    final balance = savingsBalance.value;
+    items.assignAll(
+      items.map((w) => _withSharedSavingsBalance(w, balance)).toList(),
+    );
+  }
+
   /// Fetch detail dari API, lalu sinkronkan hasilnya ke cache items.
   Future<Wishlist?> loadDetail(String id) async {
     isDetailLoading.value = true;
@@ -124,13 +131,15 @@ class WishlistController extends GetxController {
       result.fold(
         (failure) {
           detailErrorMessage.value = failure.message;
-          debugPrint(
-            '❌ [Wishlist] detail gagal: ${failure.message}',
-          );
+          debugPrint('❌ [Wishlist] detail gagal: ${failure.message}');
         },
         (wishlist) {
-          detail = wishlist;
-          _upsertWishlist(wishlist);
+          final displayedWishlist =
+              _withSharedSavingsBalance(wishlist, savingsBalance.value);
+
+          detail = displayedWishlist;
+          _upsertWishlist(displayedWishlist);
+
           debugPrint('✅ [Wishlist] detail berhasil: ${wishlist.id}');
         },
       );
@@ -142,18 +151,16 @@ class WishlistController extends GetxController {
   }
 
   void _upsertWishlist(Wishlist wishlist) {
-    final index = items.indexWhere((item) => item.id == wishlist.id);
+    final displayedWishlist =
+        _withSharedSavingsBalance(wishlist, savingsBalance.value);
+    final index = items.indexWhere((item) => item.id == displayedWishlist.id);
 
     if (index == -1) {
-      items.add(wishlist);
+      items.add(displayedWishlist);
     } else {
-      items[index] = wishlist;
+      items[index] = displayedWishlist;
     }
   }
-
-  // ---------------------------------------------------------------------------
-  // Wishlist yang masa tundanya habis dan belum dijawab
-  // ---------------------------------------------------------------------------
 
   bool _isPending(Wishlist wishlist) {
     return wishlist.status == WishlistStatus.active &&
@@ -169,7 +176,6 @@ class WishlistController extends GetxController {
     return items.where(_isPending).length;
   }
 
-  /// Mode "hanya yang menunggu keputusan" aktif selama masih ada yang menunggu.
   bool get focusPending {
     return onlyPending.value && pendingCount > 0;
   }
@@ -185,15 +191,15 @@ class WishlistController extends GetxController {
     return null;
   }
 
-  /// Kekurangan dana untuk semua target Wishlist aktif setelah dikurangi saldo.
   int get needMore {
-    final total = _activeItems.fold<int>(
+    final largestTarget = _activeItems.fold<int>(
       0,
-      (sum, wishlist) => sum + wishlist.remainingAmount,
+      (largest, wishlist) =>
+          wishlist.targetAmount > largest ? wishlist.targetAmount : largest,
     );
 
-    final difference = total - savingsBalance.value;
-    return difference < 0 ? 0 : difference;
+    final remaining = largestTarget - savingsBalance.value;
+    return remaining > 0 ? remaining : 0;
   }
 
   bool canAfford(Wishlist wishlist) {
@@ -219,15 +225,13 @@ class WishlistController extends GetxController {
     }
   }
 
-  /// Wishlist berdasarkan tab, filter, pencarian, dan urutan.
   List<Wishlist> get visible {
     final status = tab.value == WishlistTab.active
         ? WishlistStatus.active
         : WishlistStatus.archived;
 
     final searchQuery = query.value.trim().toLowerCase();
-    final pendingOnly =
-        status == WishlistStatus.active && focusPending;
+    final pendingOnly = status == WishlistStatus.active && focusPending;
 
     final list = items.where((wishlist) {
       if (wishlist.status != status) return false;
@@ -244,41 +248,31 @@ class WishlistController extends GetxController {
 
     switch (sort.value) {
       case WishlistSort.smallestBudget:
-        list.sort(
-          (a, b) => a.targetAmount.compareTo(b.targetAmount),
-        );
+        list.sort((a, b) => a.targetAmount.compareTo(b.targetAmount));
         break;
 
       case WishlistSort.largestBudget:
-        list.sort(
-          (a, b) => b.targetAmount.compareTo(a.targetAmount),
-        );
+        list.sort((a, b) => b.targetAmount.compareTo(a.targetAmount));
         break;
 
       case WishlistSort.oldest:
-        list.sort(
-          (a, b) => a.createdAt.compareTo(b.createdAt),
-        );
+        list.sort((a, b) => a.createdAt.compareTo(b.createdAt));
         break;
 
       case WishlistSort.newest:
-        list.sort(
-          (a, b) => b.createdAt.compareTo(a.createdAt),
-        );
+        list.sort((a, b) => b.createdAt.compareTo(a.createdAt));
         break;
     }
 
     return list;
   }
 
-  /// Wishlist yang diarsipkan, terbaru di atas.
   List<Wishlist> get archivedItems {
-    final list = items
-        .where((wishlist) => wishlist.status == WishlistStatus.archived)
-        .toList()
-      ..sort(
-        (a, b) => b.delayEndsAt.compareTo(a.delayEndsAt),
-      );
+    final list =
+        items
+            .where((wishlist) => wishlist.status == WishlistStatus.archived)
+            .toList()
+          ..sort((a, b) => b.delayEndsAt.compareTo(a.delayEndsAt));
 
     return list;
   }
@@ -289,24 +283,121 @@ class WishlistController extends GetxController {
     load();
   }
 
+  int _readSavedAmount(dynamic target) {
+    try {
+      final dynamic raw = target.saved;
+      if (raw is int) return raw;
+      if (raw is num) return raw.round();
+      if (raw is String) return int.tryParse(raw.replaceAll('.', '')) ?? 0;
+    } catch (_) {}
+    return 0;
+  }
+
   Future<void> load() async {
     isLoading.value = true;
     errorMessage.value = null;
 
-    final result = await _getAll(const NoParams());
+    try {
+      final results = await Future.wait<dynamic>([
+        _getAll(const NoParams()),
+        _getSavings(const NoParams()),
+      ]);
 
-    result.fold(
-      (failure) {
-        errorMessage.value = failure.message;
-        debugPrint('❌ [Wishlist] load gagal: ${failure.message}');
-      },
-      (data) {
-        items.assignAll(data);
-        debugPrint('✅ [Wishlist] load: ${data.length} item');
-      },
-    );
+      final wishlistsResult = results[0] as Either<Failure, List<Wishlist>>;
+      final dynamic savingsResult = results[1];
 
-    isLoading.value = false;
+      var resolvedBalance = savingsBalance.value;
+
+      if (savingsResult != null) {
+        (savingsResult as dynamic).fold(
+          (failure) {
+            debugPrint('❌ [Wishlist] gagal memuat saldo: ${failure.message}');
+          },
+          (data) {
+            final List<dynamic> rawTargets =
+                (data.targets as List<dynamic>? ?? const <dynamic>[]);
+
+            final wishlistTargets = rawTargets
+                .where(
+                  (target) =>
+                      target.isWishlist == true ||
+                      target.name?.toString().trim().toLowerCase() ==
+                          'wishlist',
+                )
+                .toList();
+
+            if (wishlistTargets.isEmpty) {
+              resolvedBalance = 0;
+            } else {
+              resolvedBalance = wishlistTargets.fold<int>(
+                0,
+                (int sum, dynamic target) => sum + _readSavedAmount(target),
+              );
+            }
+          },
+        );
+      }
+
+      savingsBalance.value = resolvedBalance;
+
+      wishlistsResult.fold(
+        (failure) {
+          errorMessage.value = failure.message;
+          debugPrint('❌ [Wishlist] load gagal: ${failure.message}');
+        },
+        (data) {
+          final merged = data
+              .map((w) => _withSharedSavingsBalance(w, resolvedBalance))
+              .toList();
+          items.assignAll(merged);
+          debugPrint('✅ [Wishlist] load: ${merged.length} item');
+        },
+      );
+    } catch (error) {
+      debugPrint('❌ [Wishlist] error saat load: $error');
+    } finally {
+      isLoading.value = false;
+    }
+  }
+
+  Future<void> refreshSavingsBalance() async {
+    try {
+      final result = await _getSavings(const NoParams());
+
+      result.fold(
+        (failure) {
+          debugPrint('❌ [Wishlist] gagal memuat saldo: ${failure.message}');
+        },
+        (data) {
+          final List<dynamic> rawTargets =
+              (data.targets as List<dynamic>? ?? const <dynamic>[]);
+
+          final wishlistTargets = rawTargets
+              .where(
+                (target) =>
+                    target.isWishlist == true ||
+                    target.name?.toString().trim().toLowerCase() == 'wishlist',
+              )
+              .toList();
+
+          if (wishlistTargets.isEmpty) {
+            savingsBalance.value = 0;
+            _applySharedSavingsBalanceToItems();
+            return;
+          }
+
+          final total = wishlistTargets.fold<int>(
+            0,
+            (int sum, dynamic target) => sum + _readSavedAmount(target),
+          );
+
+          savingsBalance.value = total;
+          _applySharedSavingsBalanceToItems();
+        },
+      );
+    } catch (error) {
+      debugPrint('❌ [Wishlist] error saat memuat saldo tabungan: $error');
+    }
   }
 
   void setTab(WishlistTab value) {
@@ -329,34 +420,45 @@ class WishlistController extends GetxController {
     return _run(() => _confirm(id));
   }
 
+  /// Mengarsipkan wishlist dan menghentikan/menjeda masa tunda jika belum selesai.
+  Future<String?> archiveWishlist(Wishlist wishlist) {
+    if (!wishlist.isDelayOver) {
+      pausedRemainingDays[wishlist.id] = wishlist.remainingDelayDays;
+    }
+    return _run(() => _archive(wishlist.id));
+  }
+
   Future<String?> archive(String id) {
+    final target = byId(id);
+    if (target != null && !target.isDelayOver) {
+      pausedRemainingDays[id] = target.remainingDelayDays;
+    }
     return _run(() => _archive(id));
   }
 
-  Future<String?> restore(String id) {
-    return _run(() => _restore(id));
+  Future<String?> restore(String id) async {
+    final result = await _run(() => _restore(id));
+    if (result == null) {
+      pausedRemainingDays.remove(id);
+    }
+    return result;
   }
 
-  Future<String?> remove(String id) {
+  Future<String?> remove(String id) async {
+    pausedRemainingDays.remove(id);
+    addedToSavingsIds.remove(id);
     return _run(() => _delete(id));
   }
 
   Future<String?> setReminder(String id, bool enabled) {
-    return _run(
-      () => _setReminder(SetReminderParams(id, enabled)),
-    );
+    return _run(() => _setReminder(SetReminderParams(id, enabled)));
   }
 
-  Future<String?> _run(
-    Future<Either<Failure, Unit>> Function() action,
-  ) async {
+  Future<String?> _run(Future<Either<Failure, Unit>> Function() action) async {
     final result = await action();
     String? error;
 
-    result.fold(
-      (failure) => error = failure.message,
-      (_) {},
-    );
+    result.fold((failure) => error = failure.message, (_) {});
 
     if (error != null) {
       debugPrint('❌ [Wishlist] aksi gagal: $error');

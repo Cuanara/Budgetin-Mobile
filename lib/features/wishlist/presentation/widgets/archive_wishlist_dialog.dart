@@ -40,7 +40,7 @@ Future<bool?> showArchiveWishlistDialog(BuildContext context) {
                       child: const Icon(
                         Icons.archive_outlined,
                         size: 22,
-                        color: AppColors.primary,
+                        color: AppColors.buttonDialogWishlist,
                       ),
                     ),
                   ),
@@ -52,7 +52,7 @@ Future<bool?> showArchiveWishlistDialog(BuildContext context) {
                       fontSize: 20,
                       height: 1.2,
                       fontWeight: FontWeight.w700,
-                      color: AppColors.textPrimary,
+                      color: AppColors.primary,
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -102,7 +102,7 @@ Future<bool?> showArchiveWishlistDialog(BuildContext context) {
                               Navigator.of(dialogContext).pop(true);
                             },
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: AppColors.primary,
+                              backgroundColor: AppColors.buttonDialogWishlist,
                               foregroundColor: Colors.white,
                               elevation: 0,
                               shape: const StadiumBorder(),

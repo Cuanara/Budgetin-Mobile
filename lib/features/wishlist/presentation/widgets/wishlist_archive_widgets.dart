@@ -1,4 +1,7 @@
+import 'package:budgetin_mobile/features/dashboard/presentation/widgets/dashboard_card.dart';
 import 'package:flutter/material.dart';
+
+import 'restore_wishlist_dialog.dart';
 
 class ArchivedWishlistItem {
   const ArchivedWishlistItem({
@@ -143,7 +146,7 @@ class _WishlistTabButton extends StatelessWidget {
                 style: TextStyle(
                   color: textColor,
                   fontSize: 12,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w700,
                 ),
               ),
             ],
@@ -158,13 +161,14 @@ class WishlistArchiveList extends StatelessWidget {
   const WishlistArchiveList({
     super.key,
     required this.items,
-    required this.onDetail,
     required this.onDelete,
+    this.onRestore,
   });
 
   final List<ArchivedWishlistItem> items;
-  final ValueChanged<ArchivedWishlistItem> onDetail;
   final ValueChanged<ArchivedWishlistItem> onDelete;
+  final void Function(ArchivedWishlistItem item, WishlistRestoreMode mode)?
+      onRestore;
 
   @override
   Widget build(BuildContext context) {
@@ -194,8 +198,10 @@ class WishlistArchiveList extends StatelessWidget {
               padding: const EdgeInsets.only(bottom: 12),
               child: ArchivedWishlistCard(
                 item: item,
-                onDetail: () => onDetail(item),
                 onDelete: () => onDelete(item),
+                onRestore: onRestore == null
+                    ? null
+                    : (mode) => onRestore!(item, mode),
               ),
             ),
           ),
@@ -212,12 +218,7 @@ class _WishlistArchiveSummary extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(16, 15, 16, 16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-      ),
+    return DashboardCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -259,13 +260,30 @@ class ArchivedWishlistCard extends StatelessWidget {
   const ArchivedWishlistCard({
     super.key,
     required this.item,
-    required this.onDetail,
     required this.onDelete,
+    this.onRestore,
   });
 
   final ArchivedWishlistItem item;
-  final VoidCallback onDetail;
   final VoidCallback onDelete;
+  final ValueChanged<WishlistRestoreMode>? onRestore;
+
+  Future<void> _handleRestoreTap(BuildContext context) async {
+    final mode = item.reason.toLowerCase().contains('tabungan')
+        ? WishlistRestoreMode.toSavings
+        : WishlistRestoreMode.continueDelay;
+
+    final confirmed = await showRestoreWishlistDialog(
+      context,
+      name: item.name,
+      price: item.price,
+      mode: mode,
+    );
+
+    if (confirmed == true && context.mounted) {
+      onRestore?.call(mode);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -387,26 +405,25 @@ class ArchivedWishlistCard extends StatelessWidget {
           Row(
             children: [
               Expanded(
+                flex: 3,
                 child: SizedBox(
                   height: 40,
-                  child: OutlinedButton(
-                    onPressed: onDetail,
-                    style: OutlinedButton.styleFrom(
-                      backgroundColor: const Color(0xFFEAF5EF),
-                      foregroundColor: const Color(0xFF164D39),
-                      side: const BorderSide(
-                        color: Color(0xFFA6D9C0),
-                        width: 1.5,
-                      ),
+                  child: ElevatedButton(
+                    onPressed: () => _handleRestoreTap(context),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF164D39),
+                      foregroundColor: Colors.white,
+                      elevation: 0,
                       shape: const StadiumBorder(),
                       minimumSize: const Size(0, 40),
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
                     ),
                     child: const Text(
-                      'Lihat Detail',
+                      'Kembalikan ke Wishlist',
                       maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontSize: 12,
+                        fontSize: 14,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
@@ -415,6 +432,7 @@ class ArchivedWishlistCard extends StatelessWidget {
               ),
               const SizedBox(width: 10),
               Expanded(
+                flex: 2,
                 child: SizedBox(
                   height: 40,
                   child: OutlinedButton(
@@ -428,13 +446,13 @@ class ArchivedWishlistCard extends StatelessWidget {
                       ),
                       shape: const StadiumBorder(),
                       minimumSize: const Size(0, 40),
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
                     ),
                     child: const Text(
                       'Hapus',
                       maxLines: 1,
                       style: TextStyle(
-                        fontSize: 12,
+                        fontSize: 14,
                         fontWeight: FontWeight.w700,
                       ),
                     ),

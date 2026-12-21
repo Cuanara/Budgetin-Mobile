@@ -28,6 +28,16 @@ class WishlistCard extends StatelessWidget {
     );
   }
 
+  String _formatProgressPercent(double progress) {
+    final percent = progress * 100;
+
+    if (percent <= 0) return '0%';
+    if (percent < 1) return '${percent.toStringAsFixed(2)}%';
+    if (percent % 1 != 0) return '${percent.toStringAsFixed(1)}%';
+
+    return '${percent.toStringAsFixed(0)}%';
+  }
+
   @override
   Widget build(BuildContext context) {
     final status = _status();
@@ -83,7 +93,7 @@ class WishlistCard extends StatelessWidget {
               Expanded(child: _ProgressBar(value: item.progress)),
               const SizedBox(width: 8),
               Text(
-                '${item.percent}%',
+                _formatProgressPercent(item.progress),
                 style: const TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
@@ -96,11 +106,11 @@ class WishlistCard extends StatelessWidget {
           DecoratedBox(
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(16),
-              boxShadow: const [
+              boxShadow: [
                 BoxShadow(
-                  color: AppColors.wishlistDetailShadow,
-                  blurRadius: 12,
-                  offset: Offset(0, 5),
+                  color: AppColors.wishlistDetailShadow.withValues(alpha: 0.22),
+                  blurRadius: 6,
+                  offset: const Offset(0, 2),
                 ),
               ],
             ),

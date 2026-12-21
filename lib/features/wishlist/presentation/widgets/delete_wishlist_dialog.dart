@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/formatter.dart';
-import '../../../../shared/widgets/secondary_button.dart';
 
 /// Menghasilkan true jika pengguna menekan "Ya, hapus".
 Future<bool?> showDeleteWishlistDialog(
@@ -14,10 +13,10 @@ Future<bool?> showDeleteWishlistDialog(
 }) {
   return showDialog<bool>(
     context: context,
-    barrierColor: Colors.black26,
-    builder: (_) {
+    barrierColor: Colors.black38,
+    builder: (dialogContext) {
       return BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 6, sigmaY: 6),
+        filter: ImageFilter.blur(sigmaX: 5, sigmaY: 5),
         child: _DeleteWishlistDialog(
           name: name,
           price: price,
@@ -38,10 +37,8 @@ class _DeleteWishlistDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final trimmedName = name.trim();
-    final initial = trimmedName.isEmpty
-        ? '?'
-        : trimmedName.substring(0, 1).toUpperCase();
+    final trimmedName = name.trim().isEmpty ? 'Wishlist' : name.trim();
+    final initial = trimmedName.substring(0, 1).toUpperCase();
 
     return Dialog(
       backgroundColor: Colors.white,
@@ -51,108 +48,106 @@ class _DeleteWishlistDialog extends StatelessWidget {
         vertical: 24,
       ),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(22),
       ),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 340),
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 18),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Center(
                 child: Container(
-                  width: 34,
-                  height: 34,
+                  width: 44,
+                  height: 44,
                   decoration: const BoxDecoration(
-                    shape: BoxShape.circle,
                     color: AppColors.warningSoft,
+                    shape: BoxShape.circle,
                   ),
                   child: const Icon(
                     Icons.delete_outline_rounded,
-                    size: 19,
+                    size: 22,
                     color: AppColors.warning,
                   ),
                 ),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 12),
               const Text(
                 'Apakah anda yakin?',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 20,
+                  height: 1.2,
                   fontWeight: FontWeight.w700,
                   color: AppColors.textPrimary,
                 ),
               ),
-              const SizedBox(height: 4),
+              const SizedBox(height: 8),
               Text.rich(
                 TextSpan(
                   style: const TextStyle(
                     fontSize: 12,
-                    height: 1.35,
+                    height: 1.4,
                     color: AppColors.textSecondary,
                   ),
                   children: [
                     TextSpan(
-                      text: name,
+                      text: trimmedName,
                       style: const TextStyle(
                         fontWeight: FontWeight.w700,
                         color: AppColors.textPrimary,
                       ),
                     ),
                     const TextSpan(
-                      text:
-                          ' akan dihapus permanen dan tidak bisa dikembalikan.',
+                      text: ' akan dihapus permanen dan tidak bisa dikembalikan.',
                     ),
                   ],
                 ),
                 textAlign: TextAlign.center,
               ),
-              const SizedBox(height: 12),
-
-              // Kartu barang: warna, kotak inisial, dan teks mengikuti gambar.
+              const SizedBox(height: 14),
               Container(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 8,
+                  horizontal: 12,
+                  vertical: 10,
                 ),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF1F8F3),
-                  borderRadius: BorderRadius.circular(13),
+                  color: AppColors.fieldFill,
+                  borderRadius: BorderRadius.circular(14),
                 ),
                 child: Row(
                   children: [
                     Container(
-                      width: 31,
-                      height: 31,
+                      width: 34,
+                      height: 34,
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
-                        color: const Color(0xFFD2F2E1),
-                        borderRadius: BorderRadius.circular(9),
+                        color: AppColors.primarySoft,
+                        borderRadius: BorderRadius.circular(10),
                       ),
                       child: Text(
                         initial,
                         style: const TextStyle(
-                          fontSize: 12,
+                          fontSize: 13,
                           fontWeight: FontWeight.w700,
                           color: AppColors.primary,
                         ),
                       ),
                     ),
-                    const SizedBox(width: 9),
+                    const SizedBox(width: 10),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            name,
+                            trimmedName,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
                               fontSize: 12,
-                              fontWeight: FontWeight.w600,
+                              fontWeight: FontWeight.w700,
                               color: AppColors.textPrimary,
                             ),
                           ),
@@ -162,7 +157,7 @@ class _DeleteWishlistDialog extends StatelessWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
-                              fontSize: 10,
+                              fontSize: 11,
                               color: AppColors.textSecondary,
                             ),
                           ),
@@ -172,42 +167,53 @@ class _DeleteWishlistDialog extends StatelessWidget {
                   ],
                 ),
               ),
-
-              const SizedBox(height: 12),
+              const SizedBox(height: 16),
               Row(
                 children: [
                   Expanded(
                     child: SizedBox(
-                      height: 38,
-                      child: SecondaryButton(
-                        label: 'Batal',
+                      height: 42,
+                      child: OutlinedButton(
                         onPressed: () {
                           Navigator.of(context).pop(false);
                         },
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: AppColors.textSecondary,
+                          side: const BorderSide(
+                            color: AppColors.inputBorder,
+                          ),
+                          shape: const StadiumBorder(),
+                        ),
+                        child: const Text(
+                          'Batal',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
                       ),
                     ),
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: 10),
                   Expanded(
                     child: SizedBox(
-                      height: 38,
-                      child: FilledButton(
+                      height: 42,
+                      child: ElevatedButton(
                         onPressed: () {
                           Navigator.of(context).pop(true);
                         },
-                        style: FilledButton.styleFrom(
-                          backgroundColor: AppColors.error,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.buttondelete,
                           foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          elevation: 0,
                           shape: const StadiumBorder(),
-                          textStyle: const TextStyle(
-                            fontSize: 11,
+                        ),
+                        child: const Text(
+                          'Ya, hapus',
+                          style: TextStyle(
+                            fontSize: 12,
                             fontWeight: FontWeight.w700,
                           ),
-                        ),
-                        child: const FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text('Ya, hapus'),
                         ),
                       ),
                     ),
