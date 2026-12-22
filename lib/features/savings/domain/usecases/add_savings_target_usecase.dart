@@ -12,7 +12,6 @@ class AddSavingsTargetUseCase {
     return _repository.addTarget(
       params.name,
       params.target,
-      targetDate: params.targetDate,
     );
   }
 }
@@ -20,11 +19,9 @@ class AddSavingsTargetUseCase {
 class AddTargetParams {
   const AddTargetParams(
     this.name,
-    this.target, {
-    this.targetDate,
-  });
+    this.target,
+  );
 
   final String name;
   final int? target;
-  final DateTime? targetDate;
 }

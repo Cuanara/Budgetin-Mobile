@@ -49,3 +49,8 @@ app.*.map.json
 
 # Environment variables (jangan di-commit, pakai .env.example sebagai contoh)
 .env
+
+# Keystore & signing properties (jangan di-commit)
+*.jks
+*.keystore
+android/key.properties

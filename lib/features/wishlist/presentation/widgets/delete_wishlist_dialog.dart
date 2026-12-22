@@ -187,7 +187,7 @@ class _DeleteWishlistDialog extends StatelessWidget {
                         child: const Text(
                           'Batal',
                           style: TextStyle(
-                            fontSize: 12,
+                            fontSize: 14,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -211,7 +211,7 @@ class _DeleteWishlistDialog extends StatelessWidget {
                         child: const Text(
                           'Ya, hapus',
                           style: TextStyle(
-                            fontSize: 12,
+                            fontSize: 14,
                             fontWeight: FontWeight.w700,
                           ),
                         ),

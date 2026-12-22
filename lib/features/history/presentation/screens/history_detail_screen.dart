@@ -115,12 +115,19 @@ class _HistoryDetailScreenState extends State<HistoryDetailScreen> {
                           style: OutlinedButton.styleFrom(
                             minimumSize: const Size(0, 46),
                             foregroundColor: AppColors.primary,
+                            textStyle: const TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                            ),
                             side: const BorderSide(color: Color(0xFFD5E7DC)),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(24),
                             ),
                           ),
-                          child: const Text('Batal'),
+                          child: const Text(
+                            'Batal',
+                            style: TextStyle(fontSize: 14),
+                          ),
                         ),
                       ),
                       const SizedBox(width: 10),
@@ -133,12 +140,22 @@ class _HistoryDetailScreenState extends State<HistoryDetailScreen> {
                             minimumSize: const Size(0, 46),
                             backgroundColor: AppColors.expense,
                             foregroundColor: Colors.white,
+                            textStyle: const TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                            ),
                             elevation: 0,
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(24),
                             ),
                           ),
-                          child: const Text('Ya, hapus'),
+                          child: const Text(
+                            'Ya, hapus',
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
                         ),
                       ),
                     ],
@@ -329,6 +346,10 @@ class _TransactionDetailsCard extends StatelessWidget {
                   backgroundColor: AppColors.error,
                   foregroundColor: Colors.white,
                   disabledBackgroundColor: AppColors.error.withOpacity(0.6),
+                  textStyle: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                  ),
                   elevation: 0,
                   shape: const StadiumBorder(),
                 ),

@@ -3,28 +3,38 @@ import 'package:get/get.dart';
 import '../../core/theme/app_colors.dart';
 
 class CircleBackButton extends StatelessWidget {
-  const CircleBackButton({super.key, this.onPressed});
+  const CircleBackButton({
+    super.key,
+    this.onPressed,
+    this.width = 56,
+    this.height = 36,
+  });
 
   /// Kosong = Get.back()
   final VoidCallback? onPressed;
 
+  final double width;
+  final double height;
+
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onPressed ?? Get.back,
-      customBorder: const CircleBorder(),
-      child: Container(
-        width: 36,
-        height: 36,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: Colors.white,
-          border: Border.all(color: AppColors.inputBorder),
-        ),
-        child: const Icon(
-          Icons.chevron_left,
-          size: 22,
-          color: AppColors.textPrimary,
+    return Material(
+      color: Colors.white,
+      shape: const StadiumBorder(
+        side: BorderSide(color: AppColors.inputBorder),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onPressed ?? Get.back,
+        customBorder: const StadiumBorder(),
+        child: SizedBox(
+          width: width,
+          height: height,
+          child: const Icon(
+            Icons.arrow_back,
+            size: 22,
+            color: AppColors.textPrimary,
+          ),
         ),
       ),
     );

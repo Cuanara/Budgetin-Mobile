@@ -160,7 +160,7 @@ Future<bool?> showRestoreWishlistDialog(
                             child: const Text(
                               'Batal',
                               style: TextStyle(
-                                fontSize: 12,
+                                fontSize: 14,
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
@@ -184,7 +184,7 @@ Future<bool?> showRestoreWishlistDialog(
                             child: const Text(
                               'Yakin',
                               style: TextStyle(
-                                fontSize: 12,
+                                fontSize: 14,
                                 fontWeight: FontWeight.w700,
                               ),
                             ),

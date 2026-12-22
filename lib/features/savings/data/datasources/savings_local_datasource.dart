@@ -33,6 +33,14 @@ class SavingsLocalDataSource implements SavingsRemoteDataSource {
     await prefs.setString(_key, jsonEncode(data.toJson()));
   }
 
+  List<SavingsTargetModel> _goalsOnly(SavingsOverviewModel data) {
+    return data.targets.where((item) => !item.isWishlist).toList();
+  }
+
+  List<SavingsTargetModel> _wishlistOnly(SavingsOverviewModel data) {
+    return data.targets.where((item) => item.isWishlist).toList();
+  }
+
   SavingsOverviewModel _seed() => const SavingsOverviewModel(
         balance: 2350000,
         targets: [
@@ -84,7 +92,13 @@ class SavingsLocalDataSource implements SavingsRemoteDataSource {
     await Future<void>.delayed(const Duration(milliseconds: 200));
 
     final data = _read();
-    debugPrint('✅ [LOCAL] savings getOverview: ${data.targets.length} target');
+    final goals = _goalsOnly(data);
+    final wishItems = _wishlistOnly(data);
+
+    debugPrint(
+      '✅ [LOCAL] savings getOverview: ${goals.length} target, '
+      '${wishItems.length} wishlist',
+    );
 
     return data;
   }
@@ -95,8 +109,6 @@ class SavingsLocalDataSource implements SavingsRemoteDataSource {
     int? target, {
     DateTime? targetDate,
   }) async {
-    // targetDate tidak disimpan oleh datasource lokal.
-    // Parameter ini ada supaya signature cocok dengan interface remote.
     await Future<void>.delayed(const Duration(milliseconds: 200));
 
     final data = _read();
@@ -106,14 +118,15 @@ class SavingsLocalDataSource implements SavingsRemoteDataSource {
       SavingsOverviewModel(
         balance: data.balance,
         targets: [
-          ...data.targets.where((target) => !target.isWishlist),
+          ..._goalsOnly(data),
           SavingsTargetModel(
             id: id,
             name: name,
             saved: 0,
             target: target,
+            isWishlist: false,
           ),
-          ...data.targets.where((target) => target.isWishlist),
+          ..._wishlistOnly(data),
         ],
       ),
     );
@@ -163,7 +176,7 @@ class SavingsLocalDataSource implements SavingsRemoteDataSource {
     final data = _read();
     final wishlistId = 'w-$id';
 
-    if (data.targets.any((target) => target.id == wishlistId)) {
+    if (data.targets.any((item) => item.id == wishlistId)) {
       return;
     }
 
@@ -171,7 +184,8 @@ class SavingsLocalDataSource implements SavingsRemoteDataSource {
       SavingsOverviewModel(
         balance: data.balance,
         targets: [
-          ...data.targets,
+          ..._goalsOnly(data),
+          ..._wishlistOnly(data),
           SavingsTargetModel(
             id: wishlistId,
             name: name,

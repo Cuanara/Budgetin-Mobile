@@ -139,15 +139,21 @@ class ProfileScreen extends GetView<ProfileController> {
     );
   }
 
+  /// Urutan: nama profil aplikasi, nama akun Google, lalu awalan email.
   String _resolveDisplayName(UserProfile p) {
     final profileName = p.name.trim();
-    if (profileName.isNotEmpty) {
+    if (profileName.isNotEmpty && profileName != 'Pengguna') {
       return profileName;
     }
 
     final googleName = GoogleAuthService.currentProfile?.name?.trim();
     if (googleName != null && googleName.isNotEmpty) {
       return googleName;
+    }
+
+    final emailName = p.email.split('@').first.trim();
+    if (emailName.isNotEmpty) {
+      return emailName;
     }
 
     return 'Pengguna';
@@ -413,8 +419,19 @@ class _ProfileCardState extends State<_ProfileCard> {
     if (imageUrl.startsWith('http://') || imageUrl.startsWith('https://')) {
       return Image.network(
         imageUrl,
+        width: 96,
+        height: 96,
         fit: BoxFit.cover,
-        errorBuilder: (_, __, ___) => _buildFallbackInitial(),
+        // Foto lama tetap tampil selagi foto baru dimuat.
+        gaplessPlayback: true,
+        // Melewati halaman peringatan ngrok versi gratis.
+        headers: const {'ngrok-skip-browser-warning': 'true'},
+        frameBuilder: (_, child, frame, wasSync) =>
+            wasSync || frame != null ? child : _buildFallbackInitial(),
+        errorBuilder: (_, error, __) {
+          debugPrint('[avatar] gagal memuat $imageUrl : $error');
+          return _buildGoogleOrInitial(imageUrl);
+        },
       );
     }
 
@@ -424,11 +441,37 @@ class _ProfileCardState extends State<_ProfileCard> {
     final file = File(filePath);
 
     if (!file.existsSync()) {
-      return _buildFallbackInitial();
+      debugPrint('[avatar] file tidak ditemukan: $imageUrl');
+      return _buildGoogleOrInitial(imageUrl);
     }
 
     return Image.file(
       file,
+      width: 96,
+      height: 96,
+      fit: BoxFit.cover,
+      gaplessPlayback: true,
+      errorBuilder: (_, error, __) {
+        debugPrint('[avatar] gagal membaca $imageUrl : $error');
+        return _buildGoogleOrInitial(imageUrl);
+      },
+    );
+  }
+
+  /// Cadangan jika foto aplikasi gagal: foto Google, lalu huruf nama.
+  Widget _buildGoogleOrInitial(String failedUrl) {
+    final googlePhoto = GoogleAuthService.currentProfile?.photoUrl?.trim();
+
+    if (googlePhoto == null ||
+        googlePhoto.isEmpty ||
+        googlePhoto == failedUrl) {
+      return _buildFallbackInitial();
+    }
+
+    return Image.network(
+      googlePhoto,
+      width: 96,
+      height: 96,
       fit: BoxFit.cover,
       errorBuilder: (_, __, ___) => _buildFallbackInitial(),
     );
@@ -954,7 +997,7 @@ class _PreferenceTile extends StatelessWidget {
                 Text(
                   title,
                   style: const TextStyle(
-                    fontSize: 13,
+                    fontSize: 14,
                     fontWeight: FontWeight.w700,
                     color: AppColors.textPrimary,
                   ),

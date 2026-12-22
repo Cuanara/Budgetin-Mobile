@@ -11,6 +11,8 @@ class ApiEndpoint {
   static const String resetPassword = '/reset-password';
   static const String logout = '/logout';
   static const String me = '/me';
+  static const String changePassword = '/change-password';
+  static const String tokenDevice = '/users/token-device';
 
   // Transaction
   static const String transactions = '/transactions';
@@ -19,7 +21,12 @@ class ApiEndpoint {
   static const String dashboard = '/dashboard';
   static const String annualExpenses = '/dashboard/annual-expenses';
 
-  // Wishlist
+  // Wallet
+  static const String wallets = '/wallets';
+
+  // Category
+  static const String categories = '/categories';
+
   // Wishlist
   static const String wishlists = '/wishlists';
 
@@ -32,4 +39,31 @@ class ApiEndpoint {
 
   static String confirmWishlistPurchase(String id) =>
       '${wishlistById(id)}/confirm-purchase';
+
+  // Budget
+  static const String budgets = '/budgets';
+  static const String budgetAllocations = '/budgets/allocations';
+
+  static String budgetAllocationById(String id) =>
+      '$budgetAllocations/${Uri.encodeComponent(id)}';
+
+  // Savings
+  static const String savingsGoals = '/savings-goals';
+
+  static String savingsGoalDeposits(String savingsGoalId) =>
+      '$savingsGoals/${Uri.encodeComponent(savingsGoalId)}/deposits';
+
+  // Financial Reports
+  static const financialReportExport = '/financial-reports/export';
+
+  // Notification
+  static const String notifications = '/notifications';
+  static const String notificationsUnreadCount = '/notifications/unread-count';
+  static const String notificationsReadAll = '/notifications/read-all';
+
+  static String notificationById(String id) =>
+      '$notifications/${Uri.encodeComponent(id)}';
+
+  static String markNotificationRead(String id) =>
+      '${notificationById(id)}/read';
 }

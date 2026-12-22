@@ -52,5 +52,7 @@ class AppColors {
   static const Color wishlistDetailText = Color(0xFF064B37);
   static const Color wishlistDetailFill = Color(0xFFEAF6F0);
   static const Color wishlistDetailBorder = Color(0xFFA6D8C1);
-  static const Color wishlistDetailShadow = Color(0x1F164B3B);
+  static const Color wishlistDetailShadow = Color(0xFF164B3B);
+  static const Color buttonDialogWishlist = Color(0xFF1C9755);
+  static const Color buttondelete = Color(0xFFFF1200);
 }

@@ -10,6 +10,12 @@ const _quickAmounts = [10000, 20000, 50000, 100000];
 const _budgetWalletOptionId = 'wallet-option-budget-bulanan';
 const _savingsWalletOptionId = 'wallet-option-tabungan';
 
+/// Wallet bawaan backend yang dipakai untuk tiap pilihan di form.
+/// Urutan = prioritas. Nama di form tetap "Budget Bulanan" dan "Tabungan",
+/// hanya wallet di belakangnya yang memakai wallet bawaan setiap user.
+const _budgetWalletNames = ['main wallet', 'budget bulanan'];
+const _savingsWalletNames = ['wishlist', 'tabungan', 'main tabungan'];
+
 class _WalletChoice {
   const _WalletChoice({
     required this.optionId,
@@ -41,10 +47,7 @@ class _SelectOption {
 List<_SelectOption> _toSelectOptions(List<FormOption> options) {
   return [
     for (final option in options)
-      _SelectOption(
-        id: option.id,
-        name: option.name,
-      ),
+      _SelectOption(id: option.id, name: option.name),
   ];
 }
 
@@ -56,7 +59,6 @@ Future<TransactionInput?> showTransactionFormDialog(
   /// Kategori yang benar-benar ada di alokasi Budget.
   /// `id` setiap opsi harus berisi category_id, bukan allocation id.
   required List<FormOption> budgetExpenseCategories,
-
   required String incomeCategoryId,
   required String savingsExpenseCategoryId,
   TransactionKind initialKind = TransactionKind.income,
@@ -85,10 +87,7 @@ Future<TransactionInput?> showTransactionFormDialog(
       return FadeTransition(
         opacity: curved,
         child: ScaleTransition(
-          scale: Tween<double>(
-            begin: 0.92,
-            end: 1,
-          ).animate(curved),
+          scale: Tween<double>(begin: 0.92, end: 1).animate(curved),
           child: child,
         ),
       );
@@ -115,8 +114,7 @@ class TransactionFormDialog extends StatefulWidget {
   final String savingsExpenseCategoryId;
 
   @override
-  State<TransactionFormDialog> createState() =>
-      _TransactionFormDialogState();
+  State<TransactionFormDialog> createState() => _TransactionFormDialogState();
 }
 
 class _TransactionFormDialogState extends State<TransactionFormDialog> {
@@ -139,14 +137,15 @@ class _TransactionFormDialogState extends State<TransactionFormDialog> {
 
   bool get _showBudgetExpenseCategory => !_isIncome && !_showSavings;
 
-  String? _findWalletId(Set<String> acceptedNames) {
-    for (final wallet in widget.wallets) {
-      final normalizedName = wallet.name.trim().toLowerCase();
+  /// Cari wallet berdasarkan daftar nama (urutan = prioritas).
+  String? _findWalletId(List<String> namesInPriority) {
+    for (final name in namesInPriority) {
+      for (final wallet in widget.wallets) {
+        if (wallet.name.trim().toLowerCase() != name) continue;
 
-      if (!acceptedNames.contains(normalizedName)) continue;
-
-      final id = wallet.id.trim();
-      if (id.isNotEmpty) return id;
+        final id = wallet.id.trim();
+        if (id.isNotEmpty) return id;
+      }
     }
 
     return null;
@@ -157,13 +156,12 @@ class _TransactionFormDialogState extends State<TransactionFormDialog> {
       _WalletChoice(
         optionId: _budgetWalletOptionId,
         name: 'Budget Bulanan',
-        walletId: _findWalletId(const {'budget bulanan'}),
+        walletId: _findWalletId(_budgetWalletNames),
       ),
       _WalletChoice(
         optionId: _savingsWalletOptionId,
         name: 'Tabungan',
-        // "Main Tabungan" juga dikenali jika nama tersebut dikirim API.
-        walletId: _findWalletId(const {'tabungan', 'main tabungan'}),
+        walletId: _findWalletId(_savingsWalletNames),
       ),
     ];
   }
@@ -186,8 +184,7 @@ class _TransactionFormDialogState extends State<TransactionFormDialog> {
 
   String? get _defaultWalletOptionId {
     for (final choice in _walletChoices) {
-      if (choice.optionId == _budgetWalletOptionId &&
-          choice.walletId != null) {
+      if (choice.optionId == _budgetWalletOptionId && choice.walletId != null) {
         return choice.optionId;
       }
     }
@@ -199,9 +196,12 @@ class _TransactionFormDialogState extends State<TransactionFormDialog> {
     return widget.savingsGoals.isEmpty ? null : widget.savingsGoals.first.id;
   }
 
-  /// Jangan memilih kategori Budget otomatis.
-  /// Pengguna harus memilih kategori pengeluaran sendiri.
-  String? get _defaultBudgetExpenseCategoryId => null;
+  /// Langsung memilih kategori pertama Budget seperti pada Tabungan.
+  String? get _defaultBudgetExpenseCategoryId {
+    return widget.budgetExpenseCategories.isEmpty
+        ? null
+        : widget.budgetExpenseCategories.first.id;
+  }
 
   _WalletChoice? _walletChoiceOf(String? optionId) {
     for (final choice in _walletChoices) {
@@ -227,7 +227,11 @@ class _TransactionFormDialogState extends State<TransactionFormDialog> {
   void initState() {
     super.initState();
 
-    // Tidak memakai wallet lain sebagai fallback.
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    _date = today;
+    _dateC.text = formatAppDate(today);
+
     _walletOptionId = _defaultWalletOptionId;
 
     if (_showSavings) {
@@ -267,7 +271,6 @@ class _TransactionFormDialogState extends State<TransactionFormDialog> {
     if (value != null) {
       final choice = _walletChoiceOf(value);
 
-      // Jangan izinkan memilih opsi yang tidak memiliki ID dari API.
       if (choice == null || choice.walletId == null) return;
     }
 
@@ -303,11 +306,7 @@ class _TransactionFormDialogState extends State<TransactionFormDialog> {
 
     if (picked == null || !mounted) return;
 
-    final selectedDate = DateTime(
-      picked.year,
-      picked.month,
-      picked.day,
-    );
+    final selectedDate = DateTime(picked.year, picked.month, picked.day);
 
     setState(() {
       _date = selectedDate;
@@ -329,26 +328,29 @@ class _TransactionFormDialogState extends State<TransactionFormDialog> {
       return;
     }
 
-    final walletName = walletChoice.name;
     final note = _noteC.text.trim();
 
-    String category;
-    String categoryId;
+    late final String category;
+    late final String categoryId;
+    String? savingsGoalId;
 
-    if (_isIncome) {
-      // Pemasukan ke Budget Bulanan atau Tabungan.
-      category = walletName;
-      categoryId = widget.incomeCategoryId.trim();
-    } else if (_showSavings) {
-      // Pengeluaran dari Tabungan: target tetap dikirim lewat savings_goal_id.
+    if (_showSavings) {
       final goal = _optionOf(widget.savingsGoals, _savingsGoalId);
 
-      if (goal == null) return;
+      if (goal == null || goal.id.trim().isEmpty) return;
 
       category = goal.name;
-      categoryId = widget.savingsExpenseCategoryId.trim();
+      savingsGoalId = goal.id.trim();
+
+      categoryId =
+          (_isIncome
+                  ? widget.incomeCategoryId
+                  : widget.savingsExpenseCategoryId)
+              .trim();
+    } else if (_isIncome) {
+      category = 'Budget Bulanan';
+      categoryId = widget.incomeCategoryId.trim();
     } else {
-      // Pengeluaran dari Budget memakai category_id kategori Budget terpilih.
       final budgetCategory = _optionOf(
         widget.budgetExpenseCategories,
         _budgetExpenseCategoryId,
@@ -362,13 +364,6 @@ class _TransactionFormDialogState extends State<TransactionFormDialog> {
 
     if (categoryId.isEmpty) return;
 
-    final savingsGoalId = _showSavings ? _savingsGoalId?.trim() : null;
-
-    if (_showSavings &&
-        (savingsGoalId == null || savingsGoalId.isEmpty)) {
-      return;
-    }
-
     Navigator.of(context).pop(
       TransactionInput(
         kind: _kind,
@@ -378,7 +373,7 @@ class _TransactionFormDialogState extends State<TransactionFormDialog> {
         categoryId: categoryId,
         walletId: walletId,
         savingsGoalId: savingsGoalId,
-        source: walletName,
+        source: walletChoice.name,
         date: date,
         note: note.isEmpty ? null : note,
       ),
@@ -389,13 +384,8 @@ class _TransactionFormDialogState extends State<TransactionFormDialog> {
   Widget build(BuildContext context) {
     return Dialog(
       backgroundColor: Colors.white,
-      insetPadding: const EdgeInsets.symmetric(
-        horizontal: 20,
-        vertical: 24,
-      ),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
-      ),
+      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 380),
         child: SingleChildScrollView(
@@ -410,16 +400,13 @@ class _TransactionFormDialogState extends State<TransactionFormDialog> {
                   'Catatan Transaksi',
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                    fontSize: 14,
+                    fontSize: 18,
                     fontWeight: FontWeight.w800,
                     color: AppColors.textPrimary,
                   ),
                 ),
                 const SizedBox(height: 12),
-                _KindToggle(
-                  kind: _kind,
-                  onChanged: _setKind,
-                ),
+                _KindToggle(kind: _kind, onChanged: _setKind),
                 const SizedBox(height: 12),
                 _Field(
                   label: 'Nominal Transaksi',
@@ -447,9 +434,7 @@ class _TransactionFormDialogState extends State<TransactionFormDialog> {
                       ),
                     ),
                     validator: (_) {
-                      return _amountValue <= 0
-                          ? 'Nominal wajib diisi'
-                          : null;
+                      return _amountValue <= 0 ? 'Nominal wajib diisi' : null;
                     },
                   ),
                 ),
@@ -468,7 +453,7 @@ class _TransactionFormDialogState extends State<TransactionFormDialog> {
                 ),
                 const SizedBox(height: 12),
                 _Field(
-                  label: _isIncome ? 'Pemasukan' : 'Pengeluaran',
+                  label: _isIncome ? 'Judul Pemasukan' : 'Judul Pengeluaran',
                   required: true,
                   child: TextFormField(
                     controller: _titleC,
@@ -497,7 +482,6 @@ class _TransactionFormDialogState extends State<TransactionFormDialog> {
                     onTap: _pickDate,
                     style: _inputStyle,
                     decoration: _decoration(
-                      hint: 'DD/MM/YYYY',
                       suffix: const Icon(
                         Icons.calendar_today_outlined,
                         size: 16,
@@ -521,9 +505,7 @@ class _TransactionFormDialogState extends State<TransactionFormDialog> {
                     maxLines: 4,
                     textCapitalization: TextCapitalization.sentences,
                     style: _inputStyle,
-                    decoration: _decoration(
-                      hint: 'Ketik catatan di sini',
-                    ),
+                    decoration: _decoration(hint: 'Ketik catatan di sini'),
                   ),
                 ),
                 const SizedBox(height: 16),
@@ -542,7 +524,7 @@ class _TransactionFormDialogState extends State<TransactionFormDialog> {
                     child: const Text(
                       'Simpan Data Transaksi',
                       style: TextStyle(
-                        fontSize: 13,
+                        fontSize: 14,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
@@ -552,10 +534,7 @@ class _TransactionFormDialogState extends State<TransactionFormDialog> {
                 const Text(
                   'Data otomatis memengaruhi saldo dan budget sesuai sumber transaksi.',
                   textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 9,
-                    color: AppColors.textSecondary,
-                  ),
+                  style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
                 ),
               ],
             ),
@@ -570,7 +549,7 @@ class _TransactionFormDialogState extends State<TransactionFormDialog> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _Field(
-          label: _isIncome ? 'Kategori' : 'Sumber Pengeluaran',
+          label: _isIncome ? 'Sumber Pemasukan' : 'Sumber Pengeluaran',
           required: true,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -615,9 +594,7 @@ class _TransactionFormDialogState extends State<TransactionFormDialog> {
             label: 'Kategori',
             required: true,
             child: _TransactionSelect(
-              key: ValueKey(
-                'budget-category-$_budgetExpenseCategoryId',
-              ),
+              key: ValueKey('budget-category-$_budgetExpenseCategoryId'),
               value: _budgetExpenseCategoryId,
               items: _toSelectOptions(widget.budgetExpenseCategories),
               onChanged: (value) {
@@ -820,8 +797,7 @@ class _TransactionSelectState extends State<_TransactionSelect> {
                                   label: widget.items[i].name,
                                   helperText: widget.items[i].helperText,
                                   enabled: widget.items[i].enabled,
-                                  selected:
-                                      widget.items[i].id == field.value,
+                                  selected: widget.items[i].id == field.value,
                                   onTap: () {
                                     final id = widget.items[i].id;
                                     _close();
@@ -877,9 +853,7 @@ class _TransactionSelectOption extends StatelessWidget {
           alignment: Alignment.centerLeft,
           padding: const EdgeInsets.symmetric(horizontal: 9),
           decoration: BoxDecoration(
-            color: selected
-                ? const Color(0xFFE7F4E8)
-                : Colors.transparent,
+            color: selected ? const Color(0xFFE7F4E8) : Colors.transparent,
             borderRadius: BorderRadius.circular(7),
           ),
           child: Row(
@@ -914,16 +888,9 @@ class _TransactionSelectOption extends StatelessWidget {
   }
 }
 
-const _inputStyle = TextStyle(
-  fontSize: 12,
-  color: AppColors.textPrimary,
-);
+const _inputStyle = TextStyle(fontSize: 12, color: AppColors.textPrimary);
 
-InputDecoration _decoration({
-  String? hint,
-  Widget? prefix,
-  Widget? suffix,
-}) {
+InputDecoration _decoration({String? hint, Widget? prefix, Widget? suffix}) {
   OutlineInputBorder border(Color color, [double width = 1]) {
     return OutlineInputBorder(
       borderRadius: BorderRadius.circular(10),
@@ -933,16 +900,10 @@ InputDecoration _decoration({
 
   return InputDecoration(
     hintText: hint,
-    hintStyle: const TextStyle(
-      fontSize: 12,
-      color: AppColors.textSecondary,
-    ),
+    hintStyle: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
     prefix: prefix,
     suffixIcon: suffix,
-    suffixIconConstraints: const BoxConstraints(
-      minWidth: 36,
-      minHeight: 20,
-    ),
+    suffixIconConstraints: const BoxConstraints(minWidth: 36, minHeight: 20),
     errorStyle: const TextStyle(
       fontSize: 9,
       height: 1.2,
@@ -951,10 +912,7 @@ InputDecoration _decoration({
     filled: true,
     fillColor: AppColors.fieldFill,
     isDense: true,
-    contentPadding: const EdgeInsets.symmetric(
-      horizontal: 12,
-      vertical: 12,
-    ),
+    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
     border: border(Colors.transparent),
     enabledBorder: border(Colors.transparent),
     focusedBorder: border(AppColors.primary),
@@ -983,7 +941,7 @@ class _Field extends StatelessWidget {
           TextSpan(
             text: label,
             style: const TextStyle(
-              fontSize: 10,
+              fontSize: 12,
               fontWeight: FontWeight.w500,
               color: AppColors.textPrimary,
             ),
@@ -1004,10 +962,7 @@ class _Field extends StatelessWidget {
 }
 
 class _KindToggle extends StatelessWidget {
-  const _KindToggle({
-    required this.kind,
-    required this.onChanged,
-  });
+  const _KindToggle({required this.kind, required this.onChanged});
 
   final TransactionKind kind;
   final ValueChanged<TransactionKind> onChanged;
@@ -1067,32 +1022,33 @@ class _KindTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = selected ? activeColor : AppColors.textPrimary;
-
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        decoration: BoxDecoration(
-          color: selected ? activeBg : Colors.transparent,
-          borderRadius: BorderRadius.circular(20),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(icon, size: 14, color: color),
-            const SizedBox(width: 6),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                color: color,
+    return Material(
+      color: selected ? activeBg : Colors.transparent,
+      borderRadius: BorderRadius.circular(20),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(20),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                icon,
+                size: 14,
+                color: selected ? activeColor : AppColors.textSecondary,
               ),
-            ),
-          ],
+              const SizedBox(width: 5),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: selected ? activeColor : AppColors.textSecondary,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -1102,34 +1058,34 @@ class _KindTab extends StatelessWidget {
 class _QuickChip extends StatelessWidget {
   const _QuickChip({
     required this.label,
+    required this.selected,
     required this.onTap,
-    this.selected = false,
   });
 
   final String label;
-  final VoidCallback onTap;
   final bool selected;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: selected ? AppColors.primary : AppColors.fieldFill,
-      borderRadius: BorderRadius.circular(20),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(20),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: 10,
-            vertical: 4,
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(99),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        decoration: BoxDecoration(
+          color: selected ? const Color(0xFFE7F4E8) : AppColors.fieldFill,
+          borderRadius: BorderRadius.circular(99),
+          border: Border.all(
+            color: selected ? AppColors.primary : Colors.transparent,
           ),
-          child: Text(
-            label,
-            style: TextStyle(
-              fontSize: 10,
-              fontWeight: FontWeight.w600,
-              color: selected ? Colors.white : AppColors.textPrimary,
-            ),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 10,
+            fontWeight: FontWeight.w600,
+            color: selected ? AppColors.primary : AppColors.textSecondary,
           ),
         ),
       ),
@@ -1138,10 +1094,18 @@ class _QuickChip extends StatelessWidget {
 }
 
 String _groupThousands(int value) {
-  return value.toString().replaceAllMapped(
-        RegExp(r'\B(?=(\d{3})+(?!\d))'),
-        (_) => '.',
-      );
+  final negative = value < 0;
+  final digits = value.abs().toString();
+  final buf = StringBuffer();
+
+  for (var i = 0; i < digits.length; i++) {
+    if (i > 0 && (digits.length - i) % 3 == 0) {
+      buf.write('.');
+    }
+    buf.write(digits[i]);
+  }
+
+  return negative ? '-${buf.toString()}' : buf.toString();
 }
 
 class _ThousandsFormatter extends TextInputFormatter {
@@ -1150,21 +1114,20 @@ class _ThousandsFormatter extends TextInputFormatter {
     TextEditingValue oldValue,
     TextEditingValue newValue,
   ) {
-    var digits = newValue.text.replaceAll(RegExp(r'[^0-9]'), '');
-
-    if (digits.isEmpty) {
-      return const TextEditingValue(text: '');
+    final digitsOnly = newValue.text.replaceAll(RegExp(r'[^0-9]'), '');
+    if (digitsOnly.isEmpty) {
+      return const TextEditingValue(
+        text: '',
+        selection: TextSelection.collapsed(offset: 0),
+      );
     }
 
-    if (digits.length > 12) {
-      digits = digits.substring(0, 12);
-    }
-
-    final text = _groupThousands(int.parse(digits));
+    final parsed = int.tryParse(digitsOnly) ?? 0;
+    final formatted = _groupThousands(parsed);
 
     return TextEditingValue(
-      text: text,
-      selection: TextSelection.collapsed(offset: text.length),
+      text: formatted,
+      selection: TextSelection.collapsed(offset: formatted.length),
     );
   }
 }

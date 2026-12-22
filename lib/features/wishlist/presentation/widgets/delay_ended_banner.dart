@@ -64,7 +64,7 @@ class DelayEndedBanner extends StatelessWidget {
               ),
               child: const Text(
                 'Lihat Wishlist',
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
               ),
             ),
           ),

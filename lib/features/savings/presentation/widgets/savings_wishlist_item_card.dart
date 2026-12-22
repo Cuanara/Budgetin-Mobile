@@ -69,7 +69,7 @@ class SavingsWishlistItemCard extends StatelessWidget {
                 ),
                 child: const Text(
                   'Arahkan ke Link Pembelian',
-                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
                 ),
               ),
             ),

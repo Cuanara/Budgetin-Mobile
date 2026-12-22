@@ -6,6 +6,8 @@ import 'routes/app_pages.dart';
 import 'routes/app_routes.dart';
 import 'shared/bindings/initial_binding.dart';
 
+import 'package:flutter_localizations/flutter_localizations.dart';
+
 class App extends StatelessWidget {
   const App({super.key});
 
@@ -16,7 +18,7 @@ class App extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
       initialBinding: InitialBinding(),
-      initialRoute: AppRoutes.dashboard,
+      initialRoute: AppRoutes.splash,
       getPages: AppPages.pages,
       builder: (context, child) {
         final scaler = MediaQuery.textScalerOf(context)
@@ -26,6 +28,12 @@ class App extends StatelessWidget {
           child: child!,
         );
       },
+      supportedLocales: const [Locale('id', 'ID'), Locale('en', 'US')],
+      localizationsDelegates: const [
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
     );
   }
 }

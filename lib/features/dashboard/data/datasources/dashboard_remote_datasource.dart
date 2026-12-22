@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 
 import '../../../../core/config/api_endpoint.dart';
 import '../../../../core/network/dio_error_mapper.dart';
@@ -87,17 +88,29 @@ class DashboardRemoteDataSourceImpl implements DashboardRemoteDataSource {
             (spendingAmount * 100 / spendingPercentage).round();
       }
 
-      final remainingForWishlist = _tryInt(
-        savingsData['remaining_for_wishlist'],
+      final totalTabungan =
+          await _trySum(
+        ApiEndpoint.savingsGoals,
+        ['target_amount', 'target'],
+      );
+      final totalWishlist = await _trySum(
+        ApiEndpoint.wishlists,
+        ['price', 'target_price', 'target_amount'],
       );
 
-      final savingsNote = remainingForWishlist == null
-          ? 'Informasi target wishlist belum tersedia.'
-          : remainingForWishlist > 0
-              ? 'Kamu masih perlu menabung '
-                  '${Formatter.rupiah(remainingForWishlist, dot: true)} '
-                  'lagi untuk mencapai wishlist.'
-              : 'Target wishlist sudah tercapai.';
+      var savingsNote = 'Informasi target tabungan belum tersedia.';
+
+      if (totalTabungan != null && totalWishlist != null) {
+        final sisa = totalTabungan +
+            totalWishlist -
+            _toInt(savingsData['amount']);
+
+        savingsNote = sisa > 0
+            ? 'Anda masih harus menabung '
+                '${Formatter.rupiah(sisa, dot: true)} '
+                'lagi untuk memenuhi target tabungan anda'
+            : 'Target tabungan anda sudah terpenuhi.';
+      }
 
       // Jumlahkan saldo wallet dari GET /wallets.
       // Kalau request wallet gagal atau formatnya tidak dikenali,
@@ -396,6 +409,56 @@ class DashboardRemoteDataSourceImpl implements DashboardRemoteDataSource {
     } on DioException {
       return null;
     } on FormatException {
+      return null;
+    }
+  }
+
+  /// Menjumlahkan field pertama yang cocok dari semua item.
+  /// Null jika gagal dibaca; penyebabnya dicetak di debug console.
+  Future<int?> _trySum(String path, List<String> fields) async {
+    try {
+      final response = await dio.get<dynamic>(path);
+      dynamic value = _decode(response.data);
+
+      // Cari list di dalam objek, maksimal dua tingkat.
+      for (var i = 0; i < 2 && value is Map; i++) {
+        value = _decode(
+          value['data'] ??
+              value['items'] ??
+              value['wishlists'] ??
+              value['savings_goals'],
+        );
+      }
+
+      if (value is! List) {
+        debugPrint('[$path] list data tidak ditemukan');
+        return null;
+      }
+
+      var total = 0;
+      for (final item in value) {
+        if (item is! Map) continue;
+        // Wishlist yang diarsipkan tidak ikut dihitung.
+        if (item['archived_at'] != null) continue;
+
+        int? amount;
+        for (final field in fields) {
+          amount ??= _tryInt(item[field]);
+        }
+
+        if (amount == null) {
+          debugPrint('[$path] field $fields tidak ada: ${item.keys.toList()}');
+          return null;
+        }
+        total += amount;
+      }
+
+      return total;
+    } on DioException catch (e) {
+      debugPrint('[$path] gagal: ${e.response?.statusCode} ${e.message}');
+      return null;
+    } on FormatException catch (e) {
+      debugPrint('[$path] format salah: ${e.message}');
       return null;
     }
   }

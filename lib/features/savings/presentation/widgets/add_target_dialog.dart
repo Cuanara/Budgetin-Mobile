@@ -1,19 +1,13 @@
-import 'package:budgetin_mobile/core/utils/app_date_picker.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/money_utils.dart';
 
 class NewTargetResult {
-  const NewTargetResult({
-    required this.name,
-    required this.targetDate,
-    this.target,
-  });
+  const NewTargetResult({required this.name, this.target});
 
   final String name;
   final int? target;
-  final DateTime targetDate;
 }
 
 /// Null kalau dialog dibatalkan.
@@ -41,37 +35,12 @@ class _AddTargetDialogState extends State<_AddTargetDialog> {
   final _formKey = GlobalKey<FormState>();
   final _nameC = TextEditingController();
   final _targetC = TextEditingController();
-  final _dateC = TextEditingController();
-
-  DateTime? _targetDate;
 
   @override
   void dispose() {
     _nameC.dispose();
     _targetC.dispose();
-    _dateC.dispose();
     super.dispose();
-  }
-
-  Future<void> _pickTargetDate() async {
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-
-    final picked = await showAppDatePicker(
-      context: context,
-      initialDate: _targetDate ?? today,
-      firstDate: today,
-      lastDate: DateTime(today.year + 50, 12, 31),
-    );
-
-    if (picked == null || !mounted) return;
-
-    final selectedDate = DateTime(picked.year, picked.month, picked.day);
-
-    setState(() {
-      _targetDate = selectedDate;
-      _dateC.text = formatAppDate(selectedDate);
-    });
   }
 
   void _submit() {
@@ -84,7 +53,6 @@ class _AddTargetDialogState extends State<_AddTargetDialog> {
       NewTargetResult(
         name: _nameC.text.trim(),
         target: parsedTarget != null && parsedTarget > 0 ? parsedTarget : null,
-        targetDate: _targetDate!,
       ),
     );
   }
@@ -134,7 +102,6 @@ class _AddTargetDialogState extends State<_AddTargetDialog> {
                   ],
                 ),
                 const SizedBox(height: 14),
-
                 const _Label('Nama Target'),
                 TextFormField(
                   controller: _nameC,
@@ -161,7 +128,6 @@ class _AddTargetDialogState extends State<_AddTargetDialog> {
                     return null;
                   },
                 ),
-
                 const SizedBox(height: 12),
                 const _Label('Target'),
                 TextFormField(
@@ -186,30 +152,6 @@ class _AddTargetDialogState extends State<_AddTargetDialog> {
                     return null;
                   },
                 ),
-
-                const SizedBox(height: 12),
-                const _Label('Tanggal target'),
-                TextFormField(
-                  controller: _dateC,
-                  readOnly: true,
-                  onTap: _pickTargetDate,
-                  style: _inputStyle,
-                  decoration: _decoration(hint: 'DD/MM/YYYY').copyWith(
-                    suffixIcon: const Icon(
-                      Icons.calendar_today_outlined,
-                      size: 18,
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                  validator: (_) {
-                    if (_targetDate == null) {
-                      return 'Tanggal target wajib dipilih';
-                    }
-
-                    return null;
-                  },
-                ),
-
                 const SizedBox(height: 18),
                 Row(
                   children: [
@@ -227,7 +169,10 @@ class _AddTargetDialogState extends State<_AddTargetDialog> {
                           ),
                           child: const Text(
                             'Batal',
-                            style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                            style: TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 14,
+                            ),
                           ),
                         ),
                       ),
@@ -247,7 +192,10 @@ class _AddTargetDialogState extends State<_AddTargetDialog> {
                           ),
                           child: const Text(
                             'Tambah',
-                            style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                            style: TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 14,
+                            ),
                           ),
                         ),
                       ),

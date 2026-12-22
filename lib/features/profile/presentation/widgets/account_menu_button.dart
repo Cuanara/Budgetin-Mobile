@@ -34,22 +34,24 @@ class AccountMenuButton extends StatelessWidget {
     await _logout();
   }
 
-  String _displayName(String? fallback) {
-    // profile.name berisi nama pilihan lokal jika sudah tersimpan,
-    // atau nama dari backend sebagai fallback.
-    final profileName = fallback?.trim();
-
-    if (profileName != null && profileName.isNotEmpty) {
+  /// Urutan: nama profil aplikasi, nama akun Google, lalu awalan email.
+  String _displayName(String? name, String? email) {
+    final profileName = name?.trim() ?? '';
+    if (profileName.isNotEmpty && profileName != 'Pengguna') {
       return profileName;
     }
 
     final googleName = GoogleAuthService.currentProfile?.name?.trim();
-
     if (googleName != null && googleName.isNotEmpty) {
       return googleName;
     }
 
-    return '';
+    final emailName = (email ?? '').split('@').first.trim();
+    if (emailName.isNotEmpty) {
+      return emailName;
+    }
+
+    return 'Pengguna';
   }
 
   String? _displayPhoto(String? profilePhoto) {
@@ -116,7 +118,7 @@ class AccountMenuButton extends StatelessWidget {
       },
       itemBuilder: (_) {
         final profile = profileController.profile.value;
-        final displayName = _displayName(profile?.name);
+        final displayName = _displayName(profile?.name, profile?.email);
         final displayPhoto = _displayPhoto(profile?.photoUrl);
         final displayInitial = _displayInitial(
           displayName,
@@ -164,7 +166,7 @@ class AccountMenuButton extends StatelessWidget {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
-                            fontSize: 11,
+                            fontSize: 12,
                             color: AppColors.textSecondary,
                           ),
                         ),
@@ -188,7 +190,7 @@ class AccountMenuButton extends StatelessWidget {
                 Text(
                   'Pengaturan Akun',
                   style: TextStyle(
-                    fontSize: 13,
+                    fontSize: 14,
                     fontWeight: FontWeight.w600,
                     color: AppColors.textPrimary,
                   ),
@@ -219,7 +221,7 @@ class AccountMenuButton extends StatelessWidget {
                   Text(
                     'Keluar',
                     style: TextStyle(
-                      fontSize: 13,
+                      fontSize: 14,
                       fontWeight: FontWeight.w700,
                       color: AppColors.error,
                     ),
@@ -232,7 +234,7 @@ class AccountMenuButton extends StatelessWidget {
       },
       child: Obx(() {
         final profile = Get.find<ProfileController>().profile.value;
-        final displayName = _displayName(profile?.name);
+        final displayName = _displayName(profile?.name, profile?.email);
 
         return _Avatar(
           initial: _displayInitial(displayName, profile?.initial),
@@ -271,22 +273,63 @@ class _Avatar extends StatelessWidget {
       child: ClipOval(
         child: !hasPhoto
             ? _buildInitial()
-            : normalizedPhotoUrl!.startsWith('http')
-                ? Image.network(
-                    normalizedPhotoUrl,
-                    width: size,
-                    height: size,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => _buildInitial(),
-                  )
-                : Image.file(
-                    File(normalizedPhotoUrl),
-                    width: size,
-                    height: size,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => _buildInitial(),
-                  ),
+            : _buildPhoto(normalizedPhotoUrl!),
       ),
+    );
+  }
+
+  Widget _buildPhoto(String url) {
+    if (url.startsWith('http://') || url.startsWith('https://')) {
+      return Image.network(
+        url,
+        width: size,
+        height: size,
+        fit: BoxFit.cover,
+        // Foto lama tetap tampil selagi foto baru dimuat.
+        gaplessPlayback: true,
+        // Melewati halaman peringatan ngrok versi gratis.
+        headers: const {'ngrok-skip-browser-warning': 'true'},
+        frameBuilder: (_, child, frame, wasSync) =>
+            wasSync || frame != null ? child : _buildInitial(),
+        errorBuilder: (_, error, __) {
+          debugPrint('[avatar] gagal memuat $url : $error');
+          return _buildGoogleOrInitial(url);
+        },
+      );
+    }
+
+    final filePath =
+        url.startsWith('file://') ? Uri.parse(url).toFilePath() : url;
+
+    return Image.file(
+      File(filePath),
+      width: size,
+      height: size,
+      fit: BoxFit.cover,
+      gaplessPlayback: true,
+      errorBuilder: (_, error, __) {
+        debugPrint('[avatar] gagal membaca $url : $error');
+        return _buildGoogleOrInitial(url);
+      },
+    );
+  }
+
+  /// Cadangan jika foto aplikasi gagal: foto Google, lalu huruf nama.
+  Widget _buildGoogleOrInitial(String failedUrl) {
+    final googlePhoto = GoogleAuthService.currentProfile?.photoUrl?.trim();
+
+    if (googlePhoto == null ||
+        googlePhoto.isEmpty ||
+        googlePhoto == failedUrl) {
+      return _buildInitial();
+    }
+
+    return Image.network(
+      googlePhoto,
+      width: size,
+      height: size,
+      fit: BoxFit.cover,
+      errorBuilder: (_, __, ___) => _buildInitial(),
     );
   }
 

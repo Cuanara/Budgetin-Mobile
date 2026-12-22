@@ -30,25 +30,18 @@ class _RolloverDialog extends StatefulWidget {
 }
 
 class _RolloverDialogState extends State<_RolloverDialog> {
-  final _portal = OverlayPortalController();
-  final _link = LayerLink();
-  bool _open = false;
+  bool _showSavingsTargets = false;
+  String? _selectedTargetId;
 
   String _labelOf(SavingsTarget t) =>
       t.isWishlist ? '${t.name} (Wishlist)' : t.name;
 
-  void _toggleMenu() {
-    if (_portal.isShowing) {
-      _portal.hide();
-    } else {
-      _portal.show();
+  @override
+  void initState() {
+    super.initState();
+    if (widget.targets.isNotEmpty) {
+      _selectedTargetId = widget.targets.first.id;
     }
-    setState(() => _open = _portal.isShowing);
-  }
-
-  void _closeMenu() {
-    if (_portal.isShowing) _portal.hide();
-    if (mounted) setState(() => _open = false);
   }
 
   void _pickNextMonth() {
@@ -62,13 +55,33 @@ class _RolloverDialogState extends State<_RolloverDialog> {
     );
   }
 
-  void _pickSavings(SavingsTarget target) {
-    _closeMenu();
+  void _toggleSavingsSection() {
+    setState(() {
+      _showSavingsTargets = !_showSavingsTargets;
+      if (_showSavingsTargets &&
+          _selectedTargetId == null &&
+          widget.targets.isNotEmpty) {
+        _selectedTargetId = widget.targets.first.id;
+      }
+    });
+  }
+
+  void _confirmSavingsAllocation() {
+    SavingsTarget? chosen;
+    for (final t in widget.targets) {
+      if (t.id == _selectedTargetId) {
+        chosen = t;
+        break;
+      }
+    }
+    chosen ??= widget.targets.isNotEmpty ? widget.targets.first : null;
+    if (chosen == null) return;
+
     Navigator.of(context).pop(
       RolloverRequest(
         destination: RolloverDestination.savings,
-        savingsGoalId: target.id,
-        label: _labelOf(target),
+        savingsGoalId: chosen.id,
+        label: _labelOf(chosen),
         sourceMonth: widget.check.month,
         sourceYear: widget.check.year,
       ),
@@ -185,88 +198,75 @@ class _RolloverDialogState extends State<_RolloverDialog> {
                   ),
                   const SizedBox(width: 10),
                   Expanded(
-                    child: CompositedTransformTarget(
-                      link: _link,
-                      child: OverlayPortal(
-                        controller: _portal,
-                        overlayChildBuilder: (_) => _buildMenu(),
-                        child: _ChoiceButton(
-                          label: 'Tabungan',
-                          highlighted: _open,
-                          onTap: _toggleMenu,
+                    child: _ChoiceButton(
+                      label: 'Tabungan',
+                      highlighted: _showSavingsTargets,
+                      onTap: _toggleSavingsSection,
+                    ),
+                  ),
+                ],
+              ),
+              if (_showSavingsTargets) ...[
+                const SizedBox(height: 14),
+                const Text(
+                  'Alokasikan ke',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                if (widget.targets.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 8),
+                    child: Text(
+                      'Belum ada target tabungan.',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  )
+                else ...[
+                  for (var i = 0; i < widget.targets.length; i++) ...[
+                    if (i > 0) const SizedBox(height: 8),
+                    _TargetRadioCard(
+                      label: _labelOf(widget.targets[i]),
+                      selected: widget.targets[i].id == _selectedTargetId,
+                      onTap: () {
+                        setState(() {
+                          _selectedTargetId = widget.targets[i].id;
+                        });
+                      },
+                    ),
+                  ],
+                  const SizedBox(height: 14),
+                  SizedBox(
+                    height: 44,
+                    child: ElevatedButton(
+                      onPressed: _confirmSavingsAllocation,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.primary,
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        shape: const StadiumBorder(),
+                      ),
+                      child: const Text(
+                        'Alokasikan Sisa Budget',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                     ),
                   ),
                 ],
-              ),
+              ],
             ],
           ),
         ),
       ),
-    );
-  }
-
-  /// Dropdown tujuan tabungan (diambil dari target tabungan yang sudah ada).
-  Widget _buildMenu() {
-    return Stack(
-      children: [
-        // Tap di luar menu = tutup.
-        Positioned.fill(
-          child: GestureDetector(
-            behavior: HitTestBehavior.translucent,
-            onTap: _closeMenu,
-          ),
-        ),
-        CompositedTransformFollower(
-          link: _link,
-          targetAnchor: Alignment.bottomRight,
-          followerAnchor: Alignment.topRight,
-          offset: const Offset(0, 6),
-          showWhenUnlinked: false,
-          child: Align(
-            alignment: Alignment.topRight,
-            child: Material(
-              color: Colors.white,
-              elevation: 8,
-              shadowColor: const Color(0x33000000),
-              borderRadius: BorderRadius.circular(14),
-              child: Container(
-                width: 190,
-                constraints: const BoxConstraints(maxHeight: 220),
-                padding: const EdgeInsets.all(6),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: AppColors.inputBorder),
-                ),
-                child: widget.targets.isEmpty
-                    ? const Padding(
-                        padding: EdgeInsets.all(10),
-                        child: Text(
-                          'Belum ada target tabungan.',
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: AppColors.textSecondary,
-                          ),
-                        ),
-                      )
-                    : SingleChildScrollView(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            for (final t in widget.targets)
-                              _TargetOption(
-                                label: _labelOf(t),
-                                onTap: () => _pickSavings(t),
-                              ),
-                          ],
-                        ),
-                      ),
-              ),
-            ),
-          ),
-        ),
-      ],
     );
   }
 }
@@ -324,7 +324,7 @@ class _ChoiceButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: highlighted ? AppColors.unreadBg : AppColors.fieldFill,
+      color: highlighted ? const Color(0xFFE7F4E8) : const Color(0xFFF6F7F6),
       borderRadius: BorderRadius.circular(14),
       child: InkWell(
         onTap: onTap,
@@ -336,14 +336,17 @@ class _ChoiceButton extends StatelessWidget {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(14),
             border: Border.all(
-              color: highlighted ? AppColors.primary : AppColors.inputBorder,
+              color: highlighted
+                  ? const Color(0xFF9AC9A6)
+                  : AppColors.inputBorder,
+              width: highlighted ? 1.5 : 1,
             ),
           ),
           child: Text(
             label,
             textAlign: TextAlign.center,
             style: const TextStyle(
-              fontSize: 12,
+              fontSize: 14,
               height: 1.25,
               fontWeight: FontWeight.w800,
               color: AppColors.primary,
@@ -355,33 +358,78 @@ class _ChoiceButton extends StatelessWidget {
   }
 }
 
-class _TargetOption extends StatelessWidget {
-  const _TargetOption({required this.label, required this.onTap});
+class _TargetRadioCard extends StatelessWidget {
+  const _TargetRadioCard({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
 
   final String label;
+  final bool selected;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
+    final borderColor = selected
+        ? const Color(0xFF9AC9A6)
+        : const Color(0xFFE5EAE6);
+    final fillColor = selected
+        ? const Color(0xFFE7F4E8)
+        : const Color(0xFFF6F7F6);
+
     return Material(
-      color: Colors.transparent,
-      borderRadius: BorderRadius.circular(10),
+      color: fillColor,
+      borderRadius: BorderRadius.circular(12),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(12),
         child: Container(
-          width: double.infinity,
-          alignment: Alignment.centerLeft,
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
-          child: Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: AppColors.textPrimary,
-            ),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: borderColor, width: selected ? 1.5 : 1),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 18,
+                height: 18,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: selected
+                        ? AppColors.primary
+                        : const Color(0xFF8A948E),
+                    width: 1.8,
+                  ),
+                ),
+                alignment: Alignment.center,
+                child: selected
+                    ? Container(
+                        width: 9,
+                        height: 9,
+                        decoration: const BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: AppColors.primary,
+                        ),
+                      )
+                    : null,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       ),

@@ -7,6 +7,7 @@ class RecentTransactionModel {
     required this.amount,
     required this.isIncome,
     this.transactionDate,
+    this.categoryId,
     this.category,
     this.note,
     this.createdAt,
@@ -17,27 +18,71 @@ class RecentTransactionModel {
   final int amount;
   final bool isIncome;
   final String? transactionDate; // "2026-11-20"
+  final String? categoryId;
   final String? category;
   final String? note;
   final String? createdAt; // ISO 8601
 
   factory RecentTransactionModel.fromJson(Map<String, dynamic> json) {
-    // API bisa mengirim kategori sebagai teks atau objek {name: ...}
-    final rawCategory = json['category'];
-    final category = rawCategory is Map
-        ? rawCategory['name']?.toString()
-        : rawCategory?.toString();
+    final rawCategory =
+        json['category'] ??
+        json['budget_category'] ??
+        json['category_name'] ??
+        json['categoryName'];
+
+    final category = _extractCategoryName(rawCategory);
+    final rawCategoryId = json['category_id']?.toString().trim();
+    final categoryId =
+        (rawCategoryId == null || rawCategoryId.isEmpty) ? null : rawCategoryId;
+
+    final rawDescription =
+        (json['description'] ?? json['title'] ?? json['name'] ?? '')
+            .toString();
+
+    final newlineIndex = rawDescription.indexOf('\n');
+    final String title;
+    String? note;
+
+    if (newlineIndex < 0) {
+      title = rawDescription.trim();
+    } else {
+      title = rawDescription.substring(0, newlineIndex).trim();
+      final rest = rawDescription.substring(newlineIndex + 1).trim();
+      note = rest.isEmpty ? null : rest;
+    }
+
+    final separateNote = (json['notes'] ?? json['note'])?.toString().trim();
+    if (separateNote != null && separateNote.isNotEmpty) {
+      if (title.isEmpty && separateNote != rawDescription.trim()) {
+        // Biarkan title kosong agar jatuh ke fallback 'Tanpa keterangan'
+      } else if (separateNote != title) {
+        note = separateNote;
+      }
+    }
 
     return RecentTransactionModel(
       id: json['id'].toString(),
-      description: json['description']?.toString() ?? '',
+      description: title,
       amount: _toInt(json['amount']),
       isIncome: json['type']?.toString() == 'income',
       transactionDate: json['transaction_date']?.toString(),
+      categoryId: categoryId,
       category: category,
-      note: (json['notes'] ?? json['note'])?.toString(),
+      note: note,
       createdAt: json['created_at']?.toString(),
     );
+  }
+
+  static String? _extractCategoryName(dynamic raw) {
+    if (raw == null) return null;
+    if (raw is Map) {
+      final candidate =
+          raw['name'] ?? raw['title'] ?? raw['label'] ?? raw['category_name'];
+      final text = candidate?.toString().trim() ?? '';
+      return text.isEmpty ? null : text;
+    }
+    final text = raw.toString().trim();
+    return text.isEmpty ? null : text;
   }
 
   Map<String, dynamic> toJson() => {
@@ -46,12 +91,12 @@ class RecentTransactionModel {
         'amount': amount,
         'type': isIncome ? 'income' : 'expense',
         'transaction_date': transactionDate,
+        'category_id': categoryId,
         'category': category,
         'notes': note,
         'created_at': createdAt,
       };
 
-  // Laravel kadang mengirim angka sebagai string ("50000.00"), jadi dibaca aman
   static int _toInt(dynamic v) {
     if (v is num) return v.toInt();
     return num.tryParse(v?.toString() ?? '')?.toInt() ?? 0;
