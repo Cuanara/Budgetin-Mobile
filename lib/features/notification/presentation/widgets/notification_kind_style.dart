@@ -36,6 +36,12 @@ extension NotificationKindStyle on NotificationKind {
         );
       case NotificationKind.budgetWarning:
         return (icon: Icons.warning_amber_rounded, bg: amberBg, fg: amberFg);
+      case NotificationKind.budgetRollover:
+        return (
+          icon: Icons.account_balance_wallet_outlined,
+          bg: AppColors.primarySoft,
+          fg: AppColors.primary,
+        );
     }
   }
 }

@@ -5,6 +5,7 @@ enum NotificationKind {
   balanceEnough,
   transactionSuccess,
   budgetWarning,
+  budgetRollover,
 }
 
 class AppNotification {
