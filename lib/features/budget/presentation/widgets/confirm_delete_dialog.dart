@@ -69,7 +69,7 @@ Future<bool?> showConfirmDeleteDialog(
                         ),
                         child: const Text(
                           'Batal',
-                          style: TextStyle(fontWeight: FontWeight.w700),
+                          style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
                         ),
                       ),
                     ),
@@ -88,7 +88,7 @@ Future<bool?> showConfirmDeleteDialog(
                         ),
                         child: const Text(
                           'Ya, hapus',
-                          style: TextStyle(fontWeight: FontWeight.w700),
+                          style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
                         ),
                       ),
                     ),

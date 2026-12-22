@@ -19,7 +19,7 @@ class AppBottomNav extends StatelessWidget {
   final ValueChanged<int> onTap;
 
   static const _items = <_NavItem>[
-    _NavItem('Beranda', Icons.home_outlined),
+    _NavItem('Dashboard', Icons.home_outlined),
     _NavItem('Wishlist', Icons.favorite_border),
     _NavItem('Budget', Icons.pie_chart_outline),
     _NavItem('Tabungan', Icons.account_balance_wallet_outlined,),

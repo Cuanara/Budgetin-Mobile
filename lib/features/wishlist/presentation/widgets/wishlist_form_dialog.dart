@@ -6,6 +6,7 @@ import '../../domain/entities/wishlist.dart';
 import '../../domain/entities/wishlist_input.dart';
 
 const _minDelayDays = 7;
+const _maxDelayDays = 365;
 
 /// Menghasilkan null kalau dialog ditutup tanpa menyimpan.
 Future<WishlistInput?> showWishlistFormDialog(BuildContext context) {
@@ -30,6 +31,7 @@ class _WishlistFormDialogState extends State<WishlistFormDialog> {
   final _nameC = TextEditingController();
   final _linkC = TextEditingController();
   final _targetC = TextEditingController();
+  final _customDaysC = TextEditingController(text: '$_minDelayDays');
 
   // Barang dipilih secara default, sesuai tampilan referensi.
   WishlistCategory? _category = WishlistCategory.values.first;
@@ -40,6 +42,8 @@ class _WishlistFormDialogState extends State<WishlistFormDialog> {
 
   _DelayChoice _choice = _DelayChoice.d14;
   int _custom = _minDelayDays;
+
+  bool get _isGoodsCategory => _category == WishlistCategory.goods;
 
   int get _targetValue =>
       int.tryParse(_targetC.text.replaceAll('.', '')) ?? 0;
@@ -52,6 +56,61 @@ class _WishlistFormDialogState extends State<WishlistFormDialog> {
 
   bool get _customInvalid =>
       _choice == _DelayChoice.custom && _custom < _minDelayDays;
+
+  void _setCustomDays(int value) {
+    final clamped = value < 0
+        ? 0
+        : (value > _maxDelayDays ? _maxDelayDays : value);
+    final text = clamped == 0 ? '' : '$clamped';
+
+    setState(() {
+      _custom = clamped;
+      if (_customDaysC.text != text) {
+        _customDaysC.value = TextEditingValue(
+          text: text,
+          selection: TextSelection.collapsed(offset: text.length),
+        );
+      }
+    });
+  }
+
+  void _onCustomTextChanged(String raw) {
+    final digits = raw.replaceAll(RegExp(r'[^0-9]'), '');
+    if (digits.isEmpty) {
+      setState(() => _custom = 0);
+      return;
+    }
+
+    var parsed = int.tryParse(digits) ?? 0;
+    if (parsed > _maxDelayDays) {
+      parsed = _maxDelayDays;
+      final cappedText = '$parsed';
+      _customDaysC.value = TextEditingValue(
+        text: cappedText,
+        selection: TextSelection.collapsed(offset: cappedText.length),
+      );
+    }
+
+    setState(() => _custom = parsed);
+  }
+
+  String? _normalizeOrNull(String raw) {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) return null;
+    if (RegExp(r'^https?://', caseSensitive: false).hasMatch(trimmed)) {
+      return trimmed;
+    }
+    return 'https://$trimmed';
+  }
+
+  bool _isValidUrl(String raw) {
+    final normalized = _normalizeOrNull(raw);
+    if (normalized == null) return false;
+    final uri = Uri.tryParse(normalized);
+    return uri != null &&
+        uri.host.isNotEmpty &&
+        (uri.scheme == 'http' || uri.scheme == 'https');
+  }
 
   void _openCategory() {
     _categoryOverlay.show();
@@ -68,6 +127,7 @@ class _WishlistFormDialogState extends State<WishlistFormDialog> {
     _nameC.dispose();
     _linkC.dispose();
     _targetC.dispose();
+    _customDaysC.dispose();
     super.dispose();
   }
 
@@ -75,14 +135,18 @@ class _WishlistFormDialogState extends State<WishlistFormDialog> {
     final valid = _formKey.currentState?.validate() ?? false;
     final category = _category;
 
-    if (!valid || _customInvalid || category == null) return;
+    if (!valid || _customInvalid || category == null) {
+      if (_customInvalid) setState(() {});
+      return;
+    }
 
-    final link = _linkC.text.trim();
+    final normalizedLink = _normalizeOrNull(_linkC.text);
+    if (category == WishlistCategory.goods && normalizedLink == null) return;
 
     Navigator.of(context).pop(
       WishlistInput(
         name: _nameC.text.trim(),
-        link: link.isEmpty ? null : link,
+        link: normalizedLink,
         targetAmount: _targetValue,
         category: category,
         delayDays: _delayDays,
@@ -92,6 +156,8 @@ class _WishlistFormDialogState extends State<WishlistFormDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final linkRequired = _isGoodsCategory;
+
     return Dialog(
       backgroundColor: Colors.white,
       insetPadding: const EdgeInsets.symmetric(
@@ -142,7 +208,10 @@ class _WishlistFormDialogState extends State<WishlistFormDialog> {
                 const SizedBox(height: 12),
 
                 _Field(
-                  label: 'Link pembelian ( Opsional )',
+                  label: linkRequired
+                      ? 'Link pembelian'
+                      : 'Link pembelian ( Opsional )',
+                  required: linkRequired,
                   child: TextFormField(
                     controller: _linkC,
                     keyboardType: TextInputType.url,
@@ -150,6 +219,19 @@ class _WishlistFormDialogState extends State<WishlistFormDialog> {
                     decoration: _decoration(
                       hint: 'tokopedia.com/...',
                     ),
+                    validator: (value) {
+                      final trimmed = value?.trim() ?? '';
+                      if (trimmed.isEmpty) {
+                        if (linkRequired) {
+                          return 'Link pembelian wajib diisi untuk kategori Barang';
+                        }
+                        return null;
+                      }
+                      if (!_isValidUrl(trimmed)) {
+                        return 'Link pembelian tidak valid';
+                      }
+                      return null;
+                    },
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -211,7 +293,7 @@ class _WishlistFormDialogState extends State<WishlistFormDialog> {
                       ),
                       SizedBox(width: 6),
                       Text(
-                        'Masa Tunda minimal 7 Hari!',
+                        'Masa Tunda minimal $_minDelayDays Hari!',
                         style: TextStyle(
                           fontSize: 11,
                           color: AppColors.expense,
@@ -439,24 +521,26 @@ class _WishlistFormDialogState extends State<WishlistFormDialog> {
         const SizedBox(width: 8),
         Expanded(
           child: _choice == _DelayChoice.custom
-              ? _Stepper(
-                  value: _custom,
-                  onMinus: () {
-                    setState(() {
-                      _custom = _custom > 1 ? _custom - 1 : 1;
-                    });
-                  },
-                  onPlus: () {
-                    setState(() {
-                      _custom = _custom < 365 ? _custom + 1 : 365;
-                    });
-                  },
+              ? _CustomDelayInput(
+                  controller: _customDaysC,
+                  invalid: _customInvalid,
+                  onChanged: _onCustomTextChanged,
+                  onMinus: () => _setCustomDays(
+                    (_custom > 0 ? _custom : _minDelayDays) - 1,
+                  ),
+                  onPlus: () => _setCustomDays(
+                    (_custom > 0 ? _custom : _minDelayDays - 1) + 1,
+                  ),
                 )
               : _DelayChip(
                   label: 'Lainnya',
                   selected: false,
                   onTap: () {
-                    setState(() => _choice = _DelayChoice.custom);
+                    final initial = _custom >= _minDelayDays
+                        ? _custom
+                        : _minDelayDays;
+                    _choice = _DelayChoice.custom;
+                    _setCustomDays(initial);
                   },
                 ),
         ),
@@ -633,14 +717,18 @@ class _DelayChip extends StatelessWidget {
   }
 }
 
-class _Stepper extends StatelessWidget {
-  const _Stepper({
-    required this.value,
+class _CustomDelayInput extends StatelessWidget {
+  const _CustomDelayInput({
+    required this.controller,
+    required this.invalid,
+    required this.onChanged,
     required this.onMinus,
     required this.onPlus,
   });
 
-  final int value;
+  final TextEditingController controller;
+  final bool invalid;
+  final ValueChanged<String> onChanged;
   final VoidCallback onMinus;
   final VoidCallback onPlus;
 
@@ -648,37 +736,91 @@ class _Stepper extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       height: 34,
+      padding: const EdgeInsets.symmetric(horizontal: 5),
       decoration: BoxDecoration(
         color: AppColors.primary,
         borderRadius: BorderRadius.circular(20),
+        border: invalid
+            ? Border.all(color: AppColors.expense, width: 1.5)
+            : null,
       ),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
         children: [
           InkWell(
             onTap: onMinus,
             customBorder: const CircleBorder(),
-            child: const Icon(
-              Icons.remove,
-              size: 14,
-              color: Colors.white,
+            child: const Padding(
+              padding: EdgeInsets.all(2),
+              child: Icon(
+                Icons.remove,
+                size: 12,
+                color: Colors.white,
+              ),
             ),
           ),
-          Text(
-            '$value Hari',
-            style: const TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              color: Colors.white,
+          Expanded(
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SizedBox(
+                  width: 24,
+                  child: TextField(
+                    controller: controller,
+                    maxLines: 1,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [
+                      FilteringTextInputFormatter.digitsOnly,
+                      LengthLimitingTextInputFormatter(3),
+                    ],
+                    textAlign: TextAlign.right,
+                    onChanged: onChanged,
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white,
+                    ),
+                    decoration: const InputDecoration(
+                      isDense: true,
+                      border: InputBorder.none,
+                      contentPadding: EdgeInsets.zero,
+                      hintText: '7',
+                      hintStyle: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.white70,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 2),
+                const Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      'Hari',
+                      softWrap: false,
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
           InkWell(
             onTap: onPlus,
             customBorder: const CircleBorder(),
-            child: const Icon(
-              Icons.add,
-              size: 14,
-              color: Colors.white,
+            child: const Padding(
+              padding: EdgeInsets.all(2),
+              child: Icon(
+                Icons.add,
+                size: 12,
+                color: Colors.white,
+              ),
             ),
           ),
         ],

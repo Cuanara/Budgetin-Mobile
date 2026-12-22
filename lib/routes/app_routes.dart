@@ -13,16 +13,18 @@ class AppRoutes {
   static const String resetPassword = '/reset-password';
   static const String passwordUpdated = '/password-updated';
   static const String changePassword = '/change-password';
+  static const verifyEmailSuccess = '/verify-email-success';
+  static const resetPasswordOtp = '/reset-password-otp';
 
   static const String dashboard = '/dashboard';
   static const String profile = '/profile';
   static const String notifications = '/notifications';
 
   static const String wishlist = '/wishlist';
-  static const String wishlistPreview = '/wishlist-preview';
   static const String wishlistDetail = '/wishlist-detail';
 
   static const String budget = '/budget';
+  static const budgetHistory = '/budget/history';
 
   static const String savings = '/savings';
   static const String savingsAll = '/savings/all';

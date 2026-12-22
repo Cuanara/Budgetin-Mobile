@@ -28,23 +28,26 @@ class TransactionRemoteDataSourceImpl implements TransactionRemoteDataSource {
 
   final Dio dio;
 
-  // Dipakai langsung di sini. Kalau mau, pindahkan ke ApiEndpoint.
-  static const _walletsPath = '/wallets';
-  static const _categoriesPath = '/categories';
-
-  /// GET /api/transactions?per_page=...
+  /// GET /api/transactions?per_page=...&page=...
   @override
-  Future<List<RecentTransactionModel>> getRecent({int limit = 3}) async {
+  Future<List<RecentTransactionModel>> getRecent({
+    int limit = 3,
+    int page = 1,
+  }) async {
     try {
       final response = await dio.get(
         ApiEndpoint.transactions,
-        queryParameters: {'per_page': limit},
+        queryParameters: {'per_page': limit, if (page > 1) 'page': page},
       );
 
       final rows = _extractRows(response.data);
 
       return rows
-          .map((row) => RecentTransactionModel.fromJson(_toStringMap(row)))
+          .map(
+            (row) => RecentTransactionModel.fromJson(
+              _normalizeTransactionMap(_toStringMap(row)),
+            ),
+          )
           .take(limit)
           .toList();
     } on DioException catch (e) {
@@ -52,12 +55,48 @@ class TransactionRemoteDataSourceImpl implements TransactionRemoteDataSource {
     }
   }
 
-  /// Mengambil hingga 200 transaksi dari satu request.
-  /// Jika API membatasi jumlah per halaman, riwayat perlu mengambil halaman
-  /// berikutnya juga.
+  /// Mengambil seluruh transaksi dengan dukungan paginasi otomatis
+  /// jika respons API menyertakan `last_page` / `meta.last_page`.
   @override
-  Future<List<RecentTransactionModel>> getAll() {
-    return getRecent(limit: 200);
+  Future<List<RecentTransactionModel>> getAll() async {
+    const perPage = 200;
+    try {
+      final firstResponse = await dio.get(
+        ApiEndpoint.transactions,
+        queryParameters: {'per_page': perPage, 'page': 1},
+      );
+
+      final firstRows = _extractRows(firstResponse.data);
+
+      final allModels = <RecentTransactionModel>[
+        for (final row in firstRows)
+          RecentTransactionModel.fromJson(
+            _normalizeTransactionMap(_toStringMap(row)),
+          ),
+      ];
+
+      final lastPage = _extractLastPage(firstResponse.data);
+      for (var page = 2; page <= lastPage; page++) {
+        final nextResponse = await dio.get(
+          ApiEndpoint.transactions,
+          queryParameters: {'per_page': perPage, 'page': page},
+        );
+        final nextRows = _extractRows(nextResponse.data);
+        if (nextRows.isEmpty) break;
+
+        for (final row in nextRows) {
+          allModels.add(
+            RecentTransactionModel.fromJson(
+              _normalizeTransactionMap(_toStringMap(row)),
+            ),
+          );
+        }
+      }
+
+      return allModels;
+    } on DioException catch (e) {
+      throw mapDioException(e);
+    }
   }
 
   /// POST /api/transactions
@@ -67,8 +106,11 @@ class TransactionRemoteDataSourceImpl implements TransactionRemoteDataSource {
       final body = _toBody(input);
 
       debugPrint('📦 [Transaction] Request Body: $body');
-      debugPrint('🔍 category_id: ${body['category_id']}');
-      debugPrint('🔍 wallet_id: ${body['wallet_id']}');
+      debugPrint(
+        '🔍 sumber="${input.source}" wallet_id=${body['wallet_id']} '
+        'savings_goal_id=${body['savings_goal_id']} '
+        'category_id=${body['category_id']}',
+      );
 
       await dio.post(ApiEndpoint.transactions, data: body);
     } on DioException catch (e) {
@@ -76,7 +118,6 @@ class TransactionRemoteDataSourceImpl implements TransactionRemoteDataSource {
     }
   }
 
-  /// Gunakan hanya jika endpoint DELETE memang tersedia di API.
   @override
   Future<void> delete(String id) async {
     try {
@@ -92,14 +133,21 @@ class TransactionRemoteDataSourceImpl implements TransactionRemoteDataSource {
   Future<TransactionFormOptions> getFormOptions() async {
     try {
       final responses = await Future.wait([
-        dio.get<dynamic>(_walletsPath),
-        dio.get<dynamic>(_categoriesPath),
+        dio.get<dynamic>(ApiEndpoint.wallets),
+        dio.get<dynamic>(ApiEndpoint.categories),
         dio.get<dynamic>(ApiEndpoint.savingsGoals),
       ]);
 
-      final wallets = _toOptions(_extractRows(responses[0].data, label: 'wallet'));
+      final wallets = _toOptions(
+        _extractRows(responses[0].data, label: 'wallet'),
+      );
       final goals = _toOptions(
         _extractRows(responses[2].data, label: 'tabungan'),
+      );
+
+      debugPrint(
+        '👛 [Transaction] wallet dari API: '
+        '${wallets.map((w) => '"${w.name}"=${w.id}').join(', ')}',
       );
 
       final categories = _extractRows(
@@ -108,8 +156,8 @@ class TransactionRemoteDataSourceImpl implements TransactionRemoteDataSource {
       ).map(_toStringMap).toList();
 
       List<FormOption> byType(String type) => _toOptions(
-            categories.where((c) => c['type']?.toString() == type).toList(),
-          );
+        categories.where((c) => c['type']?.toString() == type).toList(),
+      );
 
       return TransactionFormOptions(
         wallets: wallets,
@@ -122,20 +170,80 @@ class TransactionRemoteDataSourceImpl implements TransactionRemoteDataSource {
     }
   }
 
+  Map<String, dynamic> _normalizeTransactionMap(Map<String, dynamic> raw) {
+    final map = Map<String, dynamic>.from(raw);
+
+    if (map['category'] == null) {
+      final nestedAllocation = map['budget_allocation'] ?? map['allocation'];
+      final nestedCategory =
+          map['budget_category'] ??
+          map['category_name'] ??
+          map['categoryName'] ??
+          (nestedAllocation is Map ? nestedAllocation['category'] : null);
+
+      if (nestedCategory != null) {
+        map['category'] = nestedCategory;
+      }
+    }
+
+    return map;
+  }
+
+  int _extractLastPage(dynamic response) {
+    final decoded = _decodeIfString(response);
+    if (decoded is! Map) return 1;
+
+    final meta = decoded['meta'];
+    final data = decoded['data'];
+
+    final candidates = [
+      decoded['last_page'],
+      if (meta is Map) meta['last_page'],
+      if (data is Map) data['last_page'],
+    ];
+
+    for (final candidate in candidates) {
+      if (candidate is int && candidate > 1) return candidate;
+      final parsed = int.tryParse(candidate?.toString() ?? '');
+      if (parsed != null && parsed > 1) return parsed;
+    }
+
+    return 1;
+  }
+
+  String _sourceToApiValue(String source) {
+    final value = source.trim().toLowerCase();
+
+    if (value == 'budget bulanan' || value == 'budget') return 'budget';
+    if (value == 'tabungan' || value == 'savings') return 'savings';
+
+    throw FormatException('Sumber transaksi tidak dikenal: $source');
+  }
+
   Map<String, dynamic> _toBody(TransactionInput input) {
+    final title = input.title.trim();
     final note = input.note?.trim();
-    final savingPlanId = input.savingsGoalId?.trim();
+    final walletId = input.walletId.trim();
+    final savingsGoalId = input.savingsGoalId?.trim();
+    final isSavingsGoalTx = savingsGoalId != null && savingsGoalId.isNotEmpty;
+
+    if (walletId.isEmpty) {
+      throw const FormatException('Pilih wallet terlebih dahulu.');
+    }
+
+    final description = (note != null && note.isNotEmpty)
+        ? '$title\n$note'
+        : title;
 
     return {
       'category_id': input.categoryId.trim(),
-      'wallet_id': input.walletId.trim(),
-      if (savingPlanId != null && savingPlanId.isNotEmpty)
-        'savings_goal_id': savingPlanId,
+      'wallet_id': walletId,
+      'source': _sourceToApiValue(input.source),
+      if (isSavingsGoalTx) 'savings_goal_id': savingsGoalId,
       'type': input.kind == TransactionKind.income ? 'income' : 'expense',
       'amount': input.amount,
       'transaction_date': Formatter.ymd(input.date),
-      'description': input.title.trim(),
-      if (note != null && note.isNotEmpty) 'notes': note,
+      'description': description,
     };
   }
 
@@ -153,12 +261,10 @@ class TransactionRemoteDataSourceImpl implements TransactionRemoteDataSource {
   List<dynamic> _extractRows(dynamic response, {String label = 'transaksi'}) {
     var value = _decodeIfString(response);
 
-    // Format umum API: {"data": [...]}
     if (value is Map) {
       value = _decodeIfString(value['data']);
     }
 
-    // Dukungan untuk pagination Laravel: {"data": {"data": [...]}}
     if (value is Map) {
       value = _decodeIfString(value['data']);
     }
@@ -176,7 +282,6 @@ class TransactionRemoteDataSourceImpl implements TransactionRemoteDataSource {
   dynamic _decodeIfString(dynamic value) {
     var result = value;
 
-    // Mendukung respons JSON biasa maupun JSON yang ter-encode dua kali.
     for (var i = 0; i < 2 && result is String; i++) {
       try {
         result = jsonDecode(result.trim());

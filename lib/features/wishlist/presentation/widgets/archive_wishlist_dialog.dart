@@ -86,7 +86,7 @@ Future<bool?> showArchiveWishlistDialog(BuildContext context) {
                             child: const Text(
                               'Batal',
                               style: TextStyle(
-                                fontSize: 12,
+                                fontSize: 14,
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
@@ -110,7 +110,7 @@ Future<bool?> showArchiveWishlistDialog(BuildContext context) {
                             child: const Text(
                               'Yakin',
                               style: TextStyle(
-                                fontSize: 12,
+                                fontSize: 14,
                                 fontWeight: FontWeight.w700,
                               ),
                             ),

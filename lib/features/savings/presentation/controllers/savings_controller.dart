@@ -4,19 +4,20 @@ import 'package:get/get.dart';
 
 import '../../../../core/errors/failure.dart';
 import '../../../../core/usecase/usecase.dart';
+import '../../../dashboard/presentation/controllers/dashboard_controller.dart';
 import '../../domain/entities/savings_target.dart';
 import '../../domain/usecases/add_savings_target_usecase.dart';
 import '../../domain/usecases/add_wishlist_to_savings_usecase.dart';
 import '../../domain/usecases/get_savings_usecase.dart';
 
-/// Chip filter di halaman "Target Tabungan".
+/// Chip filter di halaman "Tabungan".
 enum SavingsFilter { all, active, achieved }
 
 /// Pilihan urutan (tombol urut).
 enum SavingsSort { original, progressHigh, progressLow, nameAz, targetHigh }
 
 class SavingsController extends GetxController {
-   SavingsController(this._get, this._addTarget, this._addWishlist);
+  SavingsController(this._get, this._addTarget, this._addWishlist);
 
   final GetSavingsUseCase _get;
   final AddSavingsTargetUseCase _addTarget;
@@ -28,7 +29,7 @@ class SavingsController extends GetxController {
   final errorMessage = RxnString();
   final showAll = false.obs;
 
-  // --- Halaman "Target Tabungan" (pencarian, filter, urutan) ---
+  // --- Halaman "Tabungan" (pencarian, filter, urutan) ---
   final query = ''.obs;
   final filter = SavingsFilter.all.obs;
   final sort = SavingsSort.original.obs;
@@ -39,29 +40,29 @@ class SavingsController extends GetxController {
   List<SavingsTarget> get wishlist =>
       targets.where((t) => t.isWishlist).toList();
 
-  int get totalSaved => targets.fold<int>(0, (s, t) => s + t.saved);
+  int get totalSaved => goals.fold<int>(0, (s, t) => s + t.saved);
 
-  /// Jumlah "baris" target: tiap target biasa + 1 untuk grup Wishlist.
-  int get activeCount => goals.length + (wishlist.isEmpty ? 0 : 1);
+  /// Total nominal target yang harus dicapai dari target tabungan saja.
+  int get totalTarget =>
+      goals.fold<int>(0, (s, t) => s + (t.target ?? 0));
+
+  /// Jumlah target tabungan (tidak termasuk item wishlist).
+  int get activeCount => goals.length;
 
   bool get wishlistAchieved =>
       wishlist.isNotEmpty && wishlist.every((t) => t.isFunded);
 
-  int get achievedCount {
-    final goalsDone = goals.where((t) => t.isFunded).length;
-    return goalsDone + (wishlistAchieved ? 1 : 0);
-  }
+  int get achievedCount => goals.where((t) => t.isFunded).length;
 
-  /// Jumlah baris yang belum tercapai (angka di chip "Aktif").
-  /// Ubah di sini kalau arti "Aktif" menurutmu berbeda.
+  /// Jumlah target tabungan yang belum tercapai (angka di chip "Aktif").
   int get notAchievedCount {
     final n = activeCount - achievedCount;
     return n < 0 ? 0 : n;
   }
 
-  /// Total terkumpul dibanding total target (hanya target yang punya nominal).
+  /// Total terkumpul dibanding total target dari target tabungan saja.
   double get overallProgress {
-    final withTarget = targets.where((t) => t.hasTarget);
+    final withTarget = goals.where((t) => t.hasTarget);
     final total = withTarget.fold<int>(0, (s, t) => s + t.target!);
     if (total <= 0) return 0;
     final saved = withTarget.fold<int>(0, (s, t) => s + t.saved);
@@ -158,20 +159,37 @@ class SavingsController extends GetxController {
     load();
   }
 
+  Future<int?> _resolveDashboardBalance() async {
+    if (!Get.isRegistered<DashboardController>()) return null;
+
+    final dashboard = Get.find<DashboardController>();
+    final currentBalance = dashboard.summary.value?.balance;
+    if (currentBalance != null) {
+      return currentBalance;
+    }
+
+    await dashboard.load();
+    return dashboard.summary.value?.balance;
+  }
+
   Future<void> load({bool silent = false}) async {
     if (!silent) isLoading.value = true;
     errorMessage.value = null;
 
     final result = await _get(const NoParams());
-    result.fold(
-      (failure) {
+    await result.fold(
+      (failure) async {
         errorMessage.value = failure.message;
         debugPrint('❌ [Savings] load gagal: ${failure.message}');
       },
-      (data) {
-        balance.value = data.balance;
+      (data) async {
+        final dashboardBalance = await _resolveDashboardBalance();
+        balance.value = dashboardBalance ?? data.balance;
         targets.assignAll(data.targets);
-        debugPrint('✅ [Savings] load: ${data.targets.length} target');
+        debugPrint(
+          '✅ [Savings] load: ${data.targets.length} target, '
+          'balance=${balance.value} (dashboard=$dashboardBalance)',
+        );
       },
     );
 
@@ -180,34 +198,32 @@ class SavingsController extends GetxController {
 
   /// id terisi kalau berhasil, error terisi kalau gagal.
   Future<({String? id, String? error})> addTarget(
-  String name,
-  int? target, {
-  DateTime? targetDate,
-}) async {
-  final result = await _addTarget(
-    AddTargetParams(
-      name,
-      target,
-      targetDate: targetDate,
-    ),
-  );
+    String name,
+    int? target,
+  ) async {
+    final result = await _addTarget(
+      AddTargetParams(
+        name,
+        target,
+      ),
+    );
 
-  String? id;
-  String? error;
+    String? id;
+    String? error;
 
-  result.fold(
-    (failure) => error = failure.message,
-    (value) => id = value,
-  );
+    result.fold(
+      (failure) => error = failure.message,
+      (value) => id = value,
+    );
 
-  if (error != null) {
-    return (id: null, error: error);
+    if (error != null) {
+      return (id: null, error: error);
+    }
+
+    await load(silent: true);
+
+    return (id: id, error: null);
   }
-
-  await load(silent: true);
-
-  return (id: id, error: null);
-}
 
   /// Dipakai halaman Wishlist saat "Pindahkan Ke Wishlist Tabungan".
   Future<String?> addWishlist({
@@ -222,7 +238,7 @@ class SavingsController extends GetxController {
           WishlistToSavingsParams(
             id: id,
             name: name,
-            target: target, 
+            target: target,
             saved: saved,
             link: link,
           ),

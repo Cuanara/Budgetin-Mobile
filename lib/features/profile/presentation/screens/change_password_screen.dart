@@ -357,6 +357,10 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                                 onPressed: () => Get.back<dynamic>(),
                                 style: OutlinedButton.styleFrom(
                                   foregroundColor: AppColors.textPrimary,
+                                  textStyle: const TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w600,
+                                  ),
                                   side: const BorderSide(
                                     color: AppColors.inputBorder,
                                   ),
@@ -365,7 +369,10 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                                     vertical: 13,
                                   ),
                                 ),
-                                child: const Text('Batal'),
+                                child: const Text(
+                                  'Batal',
+                                  style: TextStyle(fontSize: 14),
+                                ),
                               ),
                             ),
                             const SizedBox(width: 10),
@@ -382,6 +389,10 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                                     foregroundColor: Colors.white,
                                     disabledBackgroundColor: AppColors.primary,
                                     disabledForegroundColor: Colors.white,
+                                    textStyle: const TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w700,
+                                    ),
                                     elevation: 0,
                                     shape: const StadiumBorder(),
                                     padding: const EdgeInsets.symmetric(
@@ -400,6 +411,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                                       : const Text(
                                           'Simpan Password',
                                           style: TextStyle(
+                                            fontSize: 14,
                                             fontWeight: FontWeight.w700,
                                           ),
                                         ),

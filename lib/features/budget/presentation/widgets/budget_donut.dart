@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
@@ -42,6 +43,24 @@ String _compactDonutNumber(double value) {
   return trimmed.replaceAll('.', ',');
 }
 
+class _TooltipPlacement {
+  const _TooltipPlacement({
+    required this.left,
+    required this.top,
+    required this.width,
+    required this.height,
+    required this.arrowX,
+    required this.arrowOnTop,
+  });
+
+  final double left;
+  final double top;
+  final double width;
+  final double height;
+  final double arrowX;
+  final bool arrowOnTop;
+}
+
 class BudgetDonut extends StatefulWidget {
   const BudgetDonut({
     super.key,
@@ -70,6 +89,7 @@ class BudgetDonut extends StatefulWidget {
 class _BudgetDonutState extends State<BudgetDonut> {
   OverlayEntry? _tooltipEntry;
   int? _tooltipIndex;
+  Offset? _lastGlobalPosition;
 
   // Dikembalikan ke ketebalan donut awal.
   double get _stroke => widget.size * 0.17;
@@ -107,34 +127,14 @@ class _BudgetDonutState extends State<BudgetDonut> {
     return null;
   }
 
-  void _handleTap(TapUpDetails details) {
-    final index = _hitTest(details.localPosition);
-
-    if (index == null) {
-      _dismissTooltip();
-      return;
-    }
-
-    // Ketuk segmen yang sama lagi untuk menutup popup.
-    if (_tooltipIndex == index) {
-      _dismissTooltip();
-      return;
-    }
-
-    _showTooltip(index: index, globalPosition: details.globalPosition);
-
-    widget.onSelect?.call(index);
-  }
-
-  void _showTooltip({required int index, required Offset globalPosition}) {
+  _TooltipPlacement? _computePlacement(Offset globalPosition) {
     final overlay = Overlay.of(context, rootOverlay: true);
     final renderObject = overlay.context.findRenderObject();
 
-    if (renderObject is! RenderBox) return;
+    if (renderObject is! RenderBox) return null;
 
     final overlaySize = renderObject.size;
-
-    if (overlaySize.width < 80 || overlaySize.height < 110) return;
+    if (overlaySize.width < 80 || overlaySize.height < 110) return null;
 
     const popupHeight = 84.0;
     final popupWidth = math.min(224.0, overlaySize.width - 24).toDouble();
@@ -166,13 +166,66 @@ class _BudgetDonutState extends State<BudgetDonut> {
 
     final arrowX = (tapPosition.dx - left).clamp(arrowMin, arrowMax).toDouble();
 
-    final segment = widget.segments[index];
+    return _TooltipPlacement(
+      left: left,
+      top: top,
+      width: popupWidth,
+      height: popupHeight,
+      arrowX: arrowX,
+      arrowOnTop: !canShowAbove,
+    );
+  }
 
-    _removeTooltipEntry();
+  void _handleTap(TapUpDetails details) {
+    final index = _hitTest(details.localPosition);
+
+    if (index == null || index >= widget.segments.length) {
+      _dismissTooltip();
+      return;
+    }
+
+    // Ketuk segmen yang sama lagi untuk menutup popup.
+    if (_tooltipIndex == index) {
+      _dismissTooltip();
+      return;
+    }
+
+    _showOrUpdateTooltip(index: index, globalPosition: details.globalPosition);
+    widget.onSelect?.call(index);
+  }
+
+  void _showOrUpdateTooltip({
+    required int index,
+    required Offset globalPosition,
+  }) {
+    final placement = _computePlacement(globalPosition);
+    if (placement == null) return;
+
+    final alreadyOpen = _tooltipEntry != null;
     _tooltipIndex = index;
+    _lastGlobalPosition = globalPosition;
+
+    if (alreadyOpen) {
+      _tooltipEntry!.markNeedsBuild();
+      if (mounted) setState(() {});
+      return;
+    }
+
+    final overlay = Overlay.of(context, rootOverlay: true);
 
     _tooltipEntry = OverlayEntry(
       builder: (_) {
+        final activeIndex = _tooltipIndex;
+        if (activeIndex == null ||
+            activeIndex < 0 ||
+            activeIndex >= widget.segments.length) {
+          return const SizedBox.shrink();
+        }
+
+        final pos = _lastGlobalPosition ?? globalPosition;
+        final currentPlacement = _computePlacement(pos) ?? placement;
+        final segment = widget.segments[activeIndex];
+
         return Stack(
           children: [
             // Ketuk di luar popup untuk menutupnya.
@@ -183,29 +236,45 @@ class _BudgetDonutState extends State<BudgetDonut> {
                 child: const SizedBox.expand(),
               ),
             ),
-            Positioned(
-              left: left,
-              top: top,
-              width: popupWidth,
-              height: popupHeight,
+            AnimatedPositioned(
+              duration: const Duration(milliseconds: 180),
+              curve: Curves.easeOutCubic,
+              left: currentPlacement.left,
+              top: currentPlacement.top,
+              width: currentPlacement.width,
+              height: currentPlacement.height,
               child: TweenAnimationBuilder<double>(
                 tween: Tween<double>(begin: 0, end: 1),
-                duration: const Duration(milliseconds: 160),
+                duration: const Duration(milliseconds: 170),
                 curve: Curves.easeOutCubic,
                 builder: (context, value, child) {
                   return Opacity(
                     opacity: value,
                     child: Transform.scale(
-                      scale: 0.96 + (0.04 * value),
+                      scale: 0.95 + (0.05 * value),
                       child: child,
                     ),
                   );
                 },
-                child: _DonutTooltip(
-                  segment: segment,
-                  onTap: _dismissTooltip,
-                  arrowOnTop: !canShowAbove,
-                  arrowX: arrowX,
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 140),
+                  switchInCurve: Curves.easeOut,
+                  switchOutCurve: Curves.easeIn,
+                  transitionBuilder: (child, animation) {
+                    return FadeTransition(
+                      opacity: animation,
+                      child: child,
+                    );
+                  },
+                  child: _DonutTooltip(
+                    key: ValueKey(
+                      '$activeIndex-${segment.label}-${segment.amount}-${segment.percent}',
+                    ),
+                    segment: segment,
+                    onTap: _dismissTooltip,
+                    arrowOnTop: currentPlacement.arrowOnTop,
+                    arrowX: currentPlacement.arrowX,
+                  ),
                 ),
               ),
             ),
@@ -221,6 +290,7 @@ class _BudgetDonutState extends State<BudgetDonut> {
 
   void _dismissTooltip() {
     _removeTooltipEntry();
+    _lastGlobalPosition = null;
 
     if (mounted) {
       setState(() => _tooltipIndex = null);
@@ -238,6 +308,25 @@ class _BudgetDonutState extends State<BudgetDonut> {
     if (entry != null) {
       entry.remove();
       entry.dispose();
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant BudgetDonut oldWidget) {
+    super.didUpdateWidget(oldWidget);
+
+    if (widget.selectedIndex != null &&
+        widget.selectedIndex != oldWidget.selectedIndex &&
+        widget.selectedIndex != _tooltipIndex) {
+      final idx = widget.selectedIndex!;
+      if (idx >= 0 && idx < widget.segments.length) {
+        _tooltipIndex = idx;
+        _tooltipEntry?.markNeedsBuild();
+      }
+    } else if (widget.selectedIndex == null &&
+        oldWidget.selectedIndex != null &&
+        _tooltipEntry != null) {
+      _dismissTooltip();
     }
   }
 
@@ -337,6 +426,7 @@ class _CenterText extends StatelessWidget {
 
 class _DonutTooltip extends StatelessWidget {
   const _DonutTooltip({
+    super.key,
     required this.segment,
     required this.onTap,
     required this.arrowOnTop,
@@ -599,5 +689,9 @@ class _DonutPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _DonutPainter oldDelegate) => true;
+  bool shouldRepaint(covariant _DonutPainter oldDelegate) {
+    return oldDelegate.selectedIndex != selectedIndex ||
+        oldDelegate.stroke != stroke ||
+        !listEquals(oldDelegate.segments, segments);
+  }
 }

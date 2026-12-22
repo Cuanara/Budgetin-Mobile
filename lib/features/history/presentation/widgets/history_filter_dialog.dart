@@ -192,6 +192,7 @@ class _FilterDialogState extends State<_FilterDialog> {
                           'Reset',
                           style: TextStyle(
                             fontWeight: FontWeight.w700,
+                            fontSize: 14
                           ),
                         ),
                       ),
@@ -213,6 +214,7 @@ class _FilterDialogState extends State<_FilterDialog> {
                           'Terapkan',
                           style: TextStyle(
                             fontWeight: FontWeight.w700,
+                            fontSize: 14
                           ),
                         ),
                       ),

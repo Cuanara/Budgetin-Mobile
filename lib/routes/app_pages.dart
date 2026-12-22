@@ -1,9 +1,12 @@
 import 'package:budgetin_mobile/features/auth/presentation/screens/forgot_password_screen.dart';
 import 'package:budgetin_mobile/features/auth/presentation/screens/password_updated_screen.dart';
 import 'package:budgetin_mobile/features/auth/presentation/screens/reset_link_sent_screen.dart';
+import 'package:budgetin_mobile/features/auth/presentation/screens/reset_password_otp_screen.dart';
 import 'package:budgetin_mobile/features/auth/presentation/screens/reset_password_screen.dart';
 import 'package:budgetin_mobile/features/auth/presentation/screens/verify_email_screen.dart';
+import 'package:budgetin_mobile/features/auth/presentation/screens/verify_email_success_screen.dart';
 import 'package:budgetin_mobile/features/budget/presentation/bindings/budget_binding.dart';
+import 'package:budgetin_mobile/features/budget/presentation/screens/budget_history_screen.dart';
 import 'package:budgetin_mobile/features/budget/presentation/screens/budget_screen.dart';
 import 'package:budgetin_mobile/features/dashboard/presentation/bindings/dashboard_binding.dart';
 import 'package:budgetin_mobile/features/dashboard/presentation/screen/dashboard_screen.dart';
@@ -20,7 +23,6 @@ import 'package:budgetin_mobile/features/savings/presentation/screens/savings_sc
 import 'package:budgetin_mobile/features/splash/presentation/screens/splash_screen.dart';
 import 'package:budgetin_mobile/features/wishlist/presentation/bindings/wishlist_binding.dart';
 import 'package:budgetin_mobile/features/wishlist/presentation/screens/wishlist_detail_screen.dart';
-import 'package:budgetin_mobile/features/wishlist/presentation/screens/wishlist_preview_screen.dart';
 import 'package:budgetin_mobile/features/wishlist/presentation/screens/wishlist_screen.dart';
 import 'package:budgetin_mobile/shared/bindings/account_binding.dart';
 import 'package:get/get.dart';
@@ -92,16 +94,17 @@ class AppPages {
       binding: WishlistBinding(),
     ),
     GetPage(
-      name: AppRoutes.wishlistPreview,
-      page: () => const WishlistPreviewScreen(),
-    ),
-    GetPage(
       name: AppRoutes.wishlistDetail,
       page: () => const WishlistDetailScreen(),
     ),
     GetPage(
       name: AppRoutes.budget,
       page: () => const BudgetScreen(),
+      binding: BudgetBinding(),
+    ),
+    GetPage(
+      name: AppRoutes.budgetHistory,
+      page: () => const BudgetHistoryScreen(),
       binding: BudgetBinding(),
     ),
     GetPage(
@@ -123,6 +126,15 @@ class AppPages {
       name: AppRoutes.onboarding,
       page: () => const OnboardingScreen(),
       binding: OnboardingBinding(),
+    ),
+    GetPage(
+      name: AppRoutes.verifyEmailSuccess,
+      page: () => const VerifyEmailSuccessScreen(),
+    ),
+    GetPage(
+      name: AppRoutes.resetPasswordOtp,
+      page: () => const ResetPasswordOtpScreen(),
+      binding: AuthBinding(),
     ),
   ];
 }

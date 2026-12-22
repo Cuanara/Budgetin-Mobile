@@ -89,7 +89,7 @@ class DashboardScreen extends GetView<DashboardController> {
       savingsExpenseCategoryId: expenseCategoryId,
     );
 
-   if (result == null) return;
+    if (result == null) return;
 
     final error = await _tx.saveTransaction(result);
 
@@ -117,6 +117,14 @@ class DashboardScreen extends GetView<DashboardController> {
     }
 
     await Future.wait(futures);
+  }
+
+  /// Sisa hari sampai hari terakhir bulan ini.
+  String _daysToNextMonth() {
+    final now = DateTime.now();
+    final lastDay = DateTime(now.year, now.month + 1, 0).day;
+
+    return '-${lastDay - now.day} hari';
   }
 
   @override
@@ -174,7 +182,7 @@ class DashboardScreen extends GetView<DashboardController> {
                           label: const Text(
                             'Tambah transaksi',
                             style: TextStyle(
-                              fontSize: 12,
+                              fontSize: 14,
                               fontWeight: FontWeight.w700,
                             ),
                           ),
@@ -194,7 +202,7 @@ class DashboardScreen extends GetView<DashboardController> {
                       StatCard(
                         title: 'Saldo saat ini',
                         amount: Formatter.rupiah(s.balance, dot: true),
-                        badge: s.balanceBadge,
+                        badge: _daysToNextMonth(),
                         badgeNegative: true,
                         note: s.balanceNote,
                       ),

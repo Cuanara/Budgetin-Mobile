@@ -1,4 +1,5 @@
 import 'package:dartz/dartz.dart' show Either, Unit, unit;
+import 'package:flutter/foundation.dart';
 
 import '../../../../core/errors/failure.dart';
 import '../../../../core/errors/guard.dart';
@@ -12,10 +13,12 @@ class HistoryRepositoryImpl implements HistoryRepository {
   HistoryRepositoryImpl(this.remote);
 
   final TransactionRemoteDataSource remote;
+  Map<String, String> _categoryNameById = const {};
 
   @override
   Future<Either<Failure, List<HistoryTransaction>>> getAll() {
     return guardCall(() async {
+      await _loadCategoryLookup();
       final models = await remote.getAll();
       return models.map(_map).toList();
     });
@@ -29,11 +32,39 @@ class HistoryRepositoryImpl implements HistoryRepository {
     });
   }
 
- HistoryTransaction _map(RecentTransactionModel m) {
+  Future<void> _loadCategoryLookup() async {
+    try {
+      final options = await remote.getFormOptions();
+      final lookup = <String, String>{};
+      for (final item in [
+        ...options.incomeCategories,
+        ...options.expenseCategories,
+      ]) {
+        final id = item.id.trim();
+        final name = item.name.trim();
+        if (id.isNotEmpty && name.isNotEmpty) {
+          lookup[id] = name;
+        }
+      }
+      if (lookup.isNotEmpty) {
+        _categoryNameById = lookup;
+      }
+    } catch (_) {
+      // Tetap lanjutkan jika gagal memuat lookup kategori.
+    }
+  }
+
+  HistoryTransaction _map(RecentTransactionModel m) {
     final date = DateTime.tryParse(m.transactionDate ?? '') ?? DateTime.now();
     final category = _resolveCategory(m);
     final cleanTitle = m.description.trim();
     final cleanNote = (m.note ?? '').trim();
+
+    debugPrint(
+      '🏷️ [History] id=${m.id} desc="${m.description}" '
+      'catId=${m.categoryId} rawCat=${m.category} '
+      'mapped=${m.categoryId != null ? _categoryNameById[m.categoryId] : null}',
+    );
 
     return HistoryTransaction(
       id: m.id,
@@ -51,6 +82,14 @@ class HistoryRepositoryImpl implements HistoryRepository {
     final rawCategory = m.category?.trim() ?? '';
     if (rawCategory.isNotEmpty) {
       return rawCategory;
+    }
+
+    final categoryId = m.categoryId?.trim();
+    if (categoryId != null && categoryId.isNotEmpty) {
+      final mappedName = _categoryNameById[categoryId]?.trim();
+      if (mappedName != null && mappedName.isNotEmpty) {
+        return mappedName;
+      }
     }
 
     final desc = m.description.trim().toLowerCase();

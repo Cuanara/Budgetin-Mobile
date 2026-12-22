@@ -8,11 +8,7 @@ class GoogleSignInCancelled implements Exception {
 }
 
 class GoogleAccountProfile {
-  const GoogleAccountProfile({
-    this.name,
-    this.email,
-    this.photoUrl,
-  });
+  const GoogleAccountProfile({this.name, this.email, this.photoUrl});
 
   final String? name;
   final String? email;
@@ -36,17 +32,21 @@ class GoogleAuthService {
     profileRx.value = value;
   }
 
-  Future<void> _init() async {
-    if (_ready) return;
+  static Future<void>? _initFuture;
 
+  Future<void> _init() {
+    return _initFuture ??= _initialize();
+  }
+
+  Future<void> _initialize() async {
     final clientId = dotenv.env['GOOGLE_SERVER_CLIENT_ID']?.trim();
 
-    await GoogleSignIn.instance.initialize(
-      serverClientId:
-          (clientId == null || clientId.isEmpty) ? null : clientId,
-    );
+    if (clientId == null || clientId.isEmpty) {
+      _initFuture = null;
+      throw Exception('GOOGLE_SERVER_CLIENT_ID belum diisi di .env');
+    }
 
-    _ready = true;
+    await GoogleSignIn.instance.initialize(serverClientId: clientId);
   }
 
   /// Membuka pemilih akun Google, menyimpan profil, lalu mengembalikan ID token.

@@ -300,7 +300,7 @@ class _AddCategoryButton extends StatelessWidget {
         label: const Text(
           'Tambah kategori',
           style: TextStyle(
-            fontSize: 12,
+            fontSize: 14,
             fontWeight: FontWeight.w700,
           ),
         ),
@@ -399,20 +399,32 @@ class _HistoryButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
+    return Container(
       height: 38,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(50),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x1A000000),
+            blurRadius: 14,
+            spreadRadius: 0,
+            offset: Offset(0, 3),
+          ),
+        ],
+      ),
       child: ElevatedButton(
         onPressed: onTap,
         style: ElevatedButton.styleFrom(
           backgroundColor: Colors.white,
           foregroundColor: AppColors.primary,
-          elevation: 8,
-          shadowColor: const Color(0x14000000),
+          surfaceTintColor: Colors.transparent,
+          shadowColor: Colors.transparent,
+          elevation: 0,
           shape: const StadiumBorder(),
         ),
         child: const Text(
           'Riwayat Alokasi Budget',
-          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
         ),
       ),
     );
@@ -513,7 +525,7 @@ class _AllocationCardState extends State<_AllocationCard> {
           if (free > 0)
             _LegendRow(
               color: AppColors.primarySoft,
-              name: 'Lainnya',
+              name: 'Belum dialokasikan',
               percent: free,
               dimmed: _selected != null,
             ),

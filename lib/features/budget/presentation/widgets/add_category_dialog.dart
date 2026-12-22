@@ -325,9 +325,9 @@ class _AddCategoryDialogState extends State<AddCategoryDialog> {
                     child: Text(
                       _needsSource
                           ? 'Jatah yang belum dibagikan hanya $_availablePercent%, '
-                              'jadi $_take% akan dikurangi dari kategori yang kamu pilih.'
+                                'jadi $_take% akan dikurangi dari kategori yang kamu pilih.'
                           : 'Masih ada jatah $_availablePercent% yang belum dibagikan. '
-                              'Kategori ini memakai $_percent% dari jatah tersebut.',
+                                'Kategori ini memakai $_percent% dari jatah tersebut.',
                       style: const TextStyle(
                         fontSize: 10,
                         height: 1.4,
@@ -391,7 +391,10 @@ class _AddCategoryDialogState extends State<AddCategoryDialog> {
                           ),
                           child: const Text(
                             'Batal',
-                            style: TextStyle(fontWeight: FontWeight.w700),
+                            style: TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 14,
+                            ),
                           ),
                         ),
                       ),
@@ -411,7 +414,10 @@ class _AddCategoryDialogState extends State<AddCategoryDialog> {
                           ),
                           child: const Text(
                             'Simpan kategori',
-                            style: TextStyle(fontWeight: FontWeight.w700),
+                            style: TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 14,
+                            ),
                           ),
                         ),
                       ),

@@ -71,7 +71,7 @@ class SavingsRemoteDataSourceImpl implements SavingsRemoteDataSource {
     }
   }
 
-  /// Setoran sekarang hanya lewat transaksi di Beranda.
+  /// Pemindahan wishlist ke tabungan belum tersambung ke endpoint API.
   @override
   Future<void> addWishlistTarget({
     required String id,

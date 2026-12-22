@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 
 import '../../../../core/theme/app_colors.dart';
@@ -11,11 +10,9 @@ import '../../../../shared/widgets/app_toast.dart';
 import '../../../../shared/widgets/brand_logo.dart';
 import '../../../notification/presentation/widgets/notification_bell.dart';
 import '../../../profile/presentation/widgets/account_menu_button.dart';
-import '../../domain/entities/savings_target.dart';
 import '../controllers/savings_controller.dart';
 import '../widgets/add_target_dialog.dart';
 import '../widgets/savings_rows.dart';
-import '../widgets/savings_wishlist_item_card.dart';
 
 class SavingsScreen extends GetView<SavingsController> {
   const SavingsScreen({super.key});
@@ -29,31 +26,14 @@ class SavingsScreen extends GetView<SavingsController> {
     );
     if (r == null) return;
 
-    final res = await controller.addTarget(
-      r.name,
-      r.target,
-      targetDate: r.targetDate,
-    );
+    final res = await controller.addTarget(r.name, r.target);
 
     if (res.error != null) {
       AppToast.error(res.error!);
       return;
     }
 
-    // Kembali ke halaman Tabungan, daftar sudah dimuat ulang.
     AppToast.success('Target "${r.name}" ditambahkan');
-  }
-
-  Future<void> _openLink(SavingsTarget target) async {
-    if (target.link == null) {
-      AppToast.error('Wishlist ini belum punya link pembelian');
-      return;
-    }
-
-    // Link disalin ke clipboard. Bisa diganti ke url_launcher jika ingin
-    // membuka link langsung.
-    await Clipboard.setData(ClipboardData(text: target.link!));
-    AppToast.success('Link pembelian disalin');
   }
 
   @override
@@ -101,36 +81,29 @@ class SavingsScreen extends GetView<SavingsController> {
             }
 
             final goals = controller.goals;
-            final wishlist = controller.wishlist;
             final shown = goals.length <= 3 ? goals : goals.take(3).toList();
 
-            // Baris Wishlist disisipkan setelah target pertama.
+            // Baris Wishlist selalu dibuat otomatis setelah target pertama
+            // (atau di paling atas jika belum ada target).
             final rows = <Widget>[];
-
-            for (var i = 0; i < shown.length; i++) {
+            if (shown.isEmpty) {
               rows.add(
-                SavingsGoalRow(target: shown[i], icon: savingsGoalIcon(i)),
-              );
-
-              if (i == 0 && wishlist.isNotEmpty) {
-                rows.add(
-                  _SavingsWishlistDropdown(
-                    key: const ValueKey('wishlist-dropdown'),
-                    items: wishlist.toList(),
-                    onOpenLink: _openLink,
-                  ),
-                );
-              }
-            }
-
-            if (shown.isEmpty && wishlist.isNotEmpty) {
-              rows.add(
-                _SavingsWishlistDropdown(
-                  key: const ValueKey('wishlist-dropdown'),
-                  items: wishlist.toList(),
-                  onOpenLink: _openLink,
+                const _SavingsWishlistDropdown(
+                  key: ValueKey('wishlist-dropdown'),
                 ),
               );
+            } else {
+              for (var i = 0; i < shown.length; i++) {
+                rows.add(SavingsGoalRow(target: shown[i], fallbackIndex: i));
+
+                if (i == 0) {
+                  rows.add(
+                    const _SavingsWishlistDropdown(
+                      key: ValueKey('wishlist-dropdown'),
+                    ),
+                  );
+                }
+              }
             }
 
             return RefreshIndicator(
@@ -152,9 +125,9 @@ class SavingsScreen extends GetView<SavingsController> {
                           onPressed: () => _openAddTarget(context),
                           icon: const Icon(Icons.add, size: 16),
                           label: const Text(
-                            'Tambah Target',
+                            'Tambah target',
                             style: TextStyle(
-                              fontSize: 12,
+                              fontSize: 14,
                               fontWeight: FontWeight.w700,
                             ),
                           ),
@@ -171,30 +144,15 @@ class SavingsScreen extends GetView<SavingsController> {
                         ),
                       ),
                       const SizedBox(height: 12),
-                      _TotalCard(
-                        total: controller.totalSaved,
-                        activeCount: controller.activeCount,
+                      SavingsTotalCard(
+                        total: controller.totalTarget,
+                        activeCount: controller.notAchievedCount,
                       ),
                       const SizedBox(height: 12),
-                      IntrinsicHeight(
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Expanded(
-                              child: _BalanceCard(
-                                balance: controller.balance.value,
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: _AchievedCard(
-                                progress: controller.overallProgress,
-                                achieved: controller.achievedCount,
-                                total: controller.activeCount,
-                              ),
-                            ),
-                          ],
-                        ),
+                      _AchievedSummaryCard(
+                        progress: controller.overallProgress,
+                        achieved: controller.achievedCount,
+                        total: controller.activeCount,
                       ),
                       const SizedBox(height: 16),
                       Row(
@@ -209,65 +167,49 @@ class SavingsScreen extends GetView<SavingsController> {
                               ),
                             ),
                           ),
-                          if (goals.length > 3)
-                            InkWell(
-                              onTap: () {
-                                // Kata kunci lama tidak ikut terbawa ke
-                                // halaman "Lihat semua".
-                                controller.clearQuery();
-                                Get.toNamed(AppRoutes.savingsAll);
-                              },
-                              borderRadius: BorderRadius.circular(12),
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 5,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: AppColors.primarySoft,
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                child: const Text(
-                                  'Lihat semua',
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w700,
-                                    color: AppColors.primary,
-                                  ),
+                          InkWell(
+                            onTap: () {
+                              controller.clearQuery();
+                              Get.toNamed(AppRoutes.savingsAll);
+                            },
+                            borderRadius: BorderRadius.circular(12),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 5,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppColors.primarySoft,
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: const Text(
+                                'Lihat semua',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.primary,
                                 ),
                               ),
                             ),
+                          ),
                         ],
                       ),
                       const SizedBox(height: 10),
                       Container(
-                        decoration: _cardDecoration(),
-                        child: rows.isEmpty
-                            ? const Padding(
-                                padding: EdgeInsets.symmetric(vertical: 32),
-                                child: Center(
-                                  child: Text(
-                                    'Belum ada target tabungan.',
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      color: AppColors.textSecondary,
-                                    ),
-                                  ),
+                        decoration: savingsCardDecoration(),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            for (var i = 0; i < rows.length; i++) ...[
+                              if (i > 0)
+                                const Divider(
+                                  height: 1,
+                                  color: AppColors.inputBorder,
                                 ),
-                              )
-                            : Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  for (var i = 0; i < rows.length; i++) ...[
-                                    if (i > 0)
-                                      const Divider(
-                                        height: 1,
-                                        color: AppColors.inputBorder,
-                                      ),
-                                    rows[i],
-                                  ],
-                                ],
-                              ),
+                              rows[i],
+                            ],
+                          ],
+                        ),
                       ),
                     ],
                   ),
@@ -281,17 +223,79 @@ class SavingsScreen extends GetView<SavingsController> {
   }
 }
 
-/// Dropdown wishlist yang ditampilkan langsung di dalam daftar Tabungan.
-/// Ukuran baris disamakan dengan halaman "Target Tabungan" (lihat semua).
-class _SavingsWishlistDropdown extends StatefulWidget {
-  const _SavingsWishlistDropdown({
-    super.key,
-    required this.items,
-    required this.onOpenLink,
+class _AchievedSummaryCard extends StatelessWidget {
+  const _AchievedSummaryCard({
+    required this.progress,
+    required this.achieved,
+    required this.total,
   });
 
-  final List<SavingsTarget> items;
-  final ValueChanged<SavingsTarget> onOpenLink;
+  final double progress;
+  final int achieved;
+  final int total;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: savingsCardDecoration(),
+      child: Column(
+        children: [
+          SizedBox(
+            width: 68,
+            height: 68,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                SizedBox(
+                  width: 68,
+                  height: 68,
+                  child: CircularProgressIndicator(
+                    value: progress,
+                    strokeWidth: 7,
+                    backgroundColor: AppColors.inputBorder,
+                    valueColor: const AlwaysStoppedAnimation(AppColors.success),
+                  ),
+                ),
+                Text(
+                  '${(progress * 100).floor()}%',
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+          Text.rich(
+            TextSpan(
+              text: 'Tercapai ',
+              style: const TextStyle(
+                fontSize: 11,
+                color: AppColors.textSecondary,
+              ),
+              children: [
+                TextSpan(
+                  text: '$achieved dari $total',
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Baris dropdown Wishlist otomatis dengan pesan kosong saat diperluas.
+class _SavingsWishlistDropdown extends StatefulWidget {
+  const _SavingsWishlistDropdown({super.key});
 
   @override
   State<_SavingsWishlistDropdown> createState() =>
@@ -299,104 +303,59 @@ class _SavingsWishlistDropdown extends StatefulWidget {
 }
 
 class _SavingsWishlistDropdownState extends State<_SavingsWishlistDropdown> {
-  // Tinggi baris, disamakan dengan baris target (sesuaikan kalau perlu).
   static const double _rowHeight = 72;
-
-  // Tertutup saat pertama kali ditampilkan.
   bool _isExpanded = false;
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: double.infinity,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          InkWell(
-            onTap: () => setState(() => _isExpanded = !_isExpanded),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: _rowHeight),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 14),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 34,
-                      height: 34,
-                      decoration: BoxDecoration(
-                        color: AppColors.primarySoft,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: const Icon(
-                        Icons.favorite_border,
-                        size: 18,
-                        color: AppColors.primary,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        InkWell(
+          onTap: () => setState(() => _isExpanded = !_isExpanded),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: _rowHeight),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              child: Row(
+                children: [
+                  const SavingsIconBox(Icons.favorite_border),
+                  const SizedBox(width: 12),
+                  const Expanded(
+                    child: Text(
+                      'Wishlist',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.textPrimary,
                       ),
                     ),
-                    const SizedBox(width: 12),
-                    const Expanded(
-                      child: Text(
-                        'Wishlist',
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.textPrimary,
-                        ),
-                      ),
-                    ),
-                    Text(
-                      '${widget.items.length}',
-                      style: const TextStyle(
-                        fontSize: 11,
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    Icon(
-                      _isExpanded
-                          ? Icons.keyboard_arrow_up_rounded
-                          : Icons.keyboard_arrow_down_rounded,
-                      size: 20,
-                      color: AppColors.textPrimary,
-                    ),
-                  ],
-                ),
+                  ),
+                  Icon(
+                    _isExpanded
+                        ? Icons.keyboard_arrow_up_rounded
+                        : Icons.keyboard_arrow_down_rounded,
+                    size: 20,
+                    color: AppColors.textPrimary,
+                  ),
+                ],
               ),
             ),
           ),
-          AnimatedSize(
-            duration: const Duration(milliseconds: 220),
-            curve: Curves.easeInOut,
-            alignment: Alignment.topCenter,
-            child: _isExpanded
-                ? Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        for (var i = 0; i < widget.items.length; i++)
-                          Padding(
-                            padding: EdgeInsets.only(
-                              bottom: i == widget.items.length - 1 ? 0 : 8,
-                            ),
-                            child: SizedBox(
-                              width: double.infinity,
-                              child: SavingsWishlistItemCard(
-                                item: widget.items[i],
-                                onOpenLink: () =>
-                                    widget.onOpenLink(widget.items[i]),
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  )
-                : const SizedBox.shrink(),
+        ),
+        if (_isExpanded)
+          const Padding(
+            padding: EdgeInsets.fromLTRB(14, 4, 14, 18),
+            child: Text(
+              'Belum ada wishlist.',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 12,
+                color: AppColors.textSecondary,
+              ),
+            ),
           ),
-        ],
-      ),
+      ],
     );
   }
 }
@@ -446,168 +405,6 @@ class _Header extends StatelessWidget {
           ],
         ),
       ],
-    );
-  }
-}
-
-BoxDecoration _cardDecoration() {
-  return BoxDecoration(
-    color: Colors.white,
-    borderRadius: BorderRadius.circular(16),
-    boxShadow: const [
-      BoxShadow(color: Color(0x0F000000), blurRadius: 10, offset: Offset(0, 2)),
-    ],
-  );
-}
-
-class _TotalCard extends StatelessWidget {
-  const _TotalCard({required this.total, required this.activeCount});
-
-  final int total;
-  final int activeCount;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: _cardDecoration(),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'Total tabungan',
-            style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            Formatter.rupiah(total, dot: true),
-            style: const TextStyle(
-              fontSize: 26,
-              fontWeight: FontWeight.w800,
-              color: AppColors.textPrimary,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-            decoration: BoxDecoration(
-              color: AppColors.primarySoft,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Text(
-              '$activeCount target aktif',
-              style: const TextStyle(
-                fontSize: 10,
-                fontWeight: FontWeight.w700,
-                color: AppColors.primary,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _BalanceCard extends StatelessWidget {
-  const _BalanceCard({required this.balance});
-
-  final int balance;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: _cardDecoration(),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'Saldo tersedia',
-            style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
-          ),
-          const SizedBox(height: 12),
-          Text(
-            Formatter.rupiah(balance, dot: true),
-            style: const TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.w800,
-              color: AppColors.textPrimary,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _AchievedCard extends StatelessWidget {
-  const _AchievedCard({
-    required this.progress,
-    required this.achieved,
-    required this.total,
-  });
-
-  final double progress;
-  final int achieved;
-  final int total;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: _cardDecoration(),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          SizedBox(
-            width: 58,
-            height: 58,
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                SizedBox(
-                  width: 58,
-                  height: 58,
-                  child: CircularProgressIndicator(
-                    value: progress,
-                    strokeWidth: 6,
-                    backgroundColor: AppColors.primarySoft,
-                    valueColor: const AlwaysStoppedAnimation(AppColors.success),
-                  ),
-                ),
-                Text(
-                  '${(progress * 100).floor()}%',
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 10),
-          Text.rich(
-            TextSpan(
-              text: 'Tercapai ',
-              style: const TextStyle(
-                fontSize: 11,
-                color: AppColors.textSecondary,
-              ),
-              children: [
-                TextSpan(
-                  text: '$achieved dari $total',
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
     );
   }
 }
