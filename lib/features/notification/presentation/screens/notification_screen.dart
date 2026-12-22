@@ -145,13 +145,20 @@ class _FilterChips extends StatelessWidget {
 
   final NotificationController controller;
 
+  static const _chipFilters = <NotificationFilter>[
+    NotificationFilter.all,
+    NotificationFilter.unread,
+    NotificationFilter.delay,
+    NotificationFilter.balance,
+    NotificationFilter.transaction,
+  ];
+
   static const _labels = <NotificationFilter, String>{
     NotificationFilter.all: 'Semua',
     NotificationFilter.unread: 'Belum dibaca',
     NotificationFilter.delay: 'Masa Tunda',
     NotificationFilter.balance: 'Saldo',
     NotificationFilter.transaction: 'Transaksi',
-    NotificationFilter.budget: 'Budget',
   };
 
   @override
@@ -159,17 +166,16 @@ class _FilterChips extends StatelessWidget {
     return Obx(() {
       final selected = controller.filter.value;
       final unread = controller.unreadCount;
-      final filters = NotificationFilter.values;
 
       return SizedBox(
         height: 34,
         child: ListView.separated(
           scrollDirection: Axis.horizontal,
           padding: const EdgeInsets.symmetric(horizontal: 16),
-          itemCount: filters.length,
+          itemCount: _chipFilters.length,
           separatorBuilder: (_, __) => const SizedBox(width: 8),
           itemBuilder: (_, i) {
-            final f = filters[i];
+            final f = _chipFilters[i];
             final isSelected = f == selected;
             final count = (f == NotificationFilter.unread && unread > 0)
                 ? ' ($unread)'
