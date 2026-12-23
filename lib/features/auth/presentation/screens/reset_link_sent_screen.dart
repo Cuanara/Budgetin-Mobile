@@ -7,7 +7,6 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../routes/app_routes.dart';
 import '../../../../shared/widgets/secondary_button.dart';
 import '../../../../shared/widgets/v_gap.dart';
-import '../widgets/auth_back_button.dart';
 import '../widgets/auth_icon_badge.dart';
 import '../widgets/auth_layout.dart';
 import '../widgets/auth_link.dart';

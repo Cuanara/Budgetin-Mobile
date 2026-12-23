@@ -162,6 +162,9 @@ class TransactionRemoteDataSourceImpl implements TransactionRemoteDataSource {
         '${wallets.map((w) => '"${w.name}"=${w.id}').join(', ')}',
       );
 
+      // Log sementara untuk mengecek kategori dari server.
+      debugPrint('CATEGORIES: ${responses[1].data}', wrapWidth: 1024);
+
       final categories = _extractRows(
         responses[1].data,
         label: 'kategori',

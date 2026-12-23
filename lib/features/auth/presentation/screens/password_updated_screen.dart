@@ -30,7 +30,6 @@ class PasswordUpdatedScreen extends StatelessWidget {
             const Text(
               'Password diperbarui',
               textAlign: TextAlign.center,
-              
               style: TextStyle(
                 fontSize: 20,
                 fontWeight: FontWeight.w800,

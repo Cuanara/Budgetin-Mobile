@@ -512,8 +512,6 @@ class _AddCategoryDialogState extends State<AddCategoryDialog> {
   }
 }
 
-// ---------------------------------------------------------------------------
-
 class _SourceRow extends StatelessWidget {
   const _SourceRow({
     required this.category,

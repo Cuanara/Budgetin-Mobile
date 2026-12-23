@@ -87,7 +87,6 @@ class TermsDialog extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 16),
-              // Isi bisa di-scroll kalau layar pendek
               Flexible(
                 child: SingleChildScrollView(
                   child: Column(

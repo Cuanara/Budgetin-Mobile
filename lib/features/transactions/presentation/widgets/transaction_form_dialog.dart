@@ -63,8 +63,8 @@ Future<TransactionInput?> showTransactionFormDialog(
   /// Kategori yang benar-benar ada di alokasi Budget.
   /// `id` setiap opsi harus berisi category_id, bukan allocation id.
   required List<FormOption> budgetExpenseCategories,
-  required String incomeCategoryId,
-  required String savingsExpenseCategoryId,
+  String? incomeCategoryId,
+  String? savingsExpenseCategoryId,
   TransactionKind initialKind = TransactionKind.income,
 }) {
   return showGeneralDialog<TransactionInput>(
@@ -105,8 +105,8 @@ class TransactionFormDialog extends StatefulWidget {
     required this.wallets,
     required this.savingsGoals,
     required this.budgetExpenseCategories,
-    required this.incomeCategoryId,
-    required this.savingsExpenseCategoryId,
+    this.incomeCategoryId,
+    this.savingsExpenseCategoryId,
     this.initialKind = TransactionKind.income,
   });
 
@@ -114,8 +114,8 @@ class TransactionFormDialog extends StatefulWidget {
   final List<FormOption> wallets;
   final List<FormOption> savingsGoals;
   final List<FormOption> budgetExpenseCategories;
-  final String incomeCategoryId;
-  final String savingsExpenseCategoryId;
+  final String? incomeCategoryId;
+  final String? savingsExpenseCategoryId;
 
   @override
   State<TransactionFormDialog> createState() => _TransactionFormDialogState();
@@ -382,14 +382,13 @@ class _TransactionFormDialogState extends State<TransactionFormDialog> {
       category = goal.name;
       savingsGoalId = goal.id.trim();
 
-      categoryId =
-          (_isIncome
-                  ? widget.incomeCategoryId
-                  : widget.savingsExpenseCategoryId)
-              .trim();
+      final rawCategoryId = _isIncome
+          ? widget.incomeCategoryId
+          : widget.savingsExpenseCategoryId;
+      categoryId = rawCategoryId?.trim() ?? '';
     } else if (_isIncome) {
       category = 'Budget Bulanan';
-      categoryId = widget.incomeCategoryId.trim();
+      categoryId = widget.incomeCategoryId?.trim() ?? '';
     } else {
       final budgetCategory = _optionOf(
         widget.budgetExpenseCategories,
@@ -401,8 +400,6 @@ class _TransactionFormDialogState extends State<TransactionFormDialog> {
       category = budgetCategory.name;
       categoryId = budgetCategory.id.trim();
     }
-
-    if (categoryId.isEmpty) return;
 
     Navigator.of(context).pop(
       TransactionInput(

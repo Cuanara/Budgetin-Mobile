@@ -1,5 +1,4 @@
 import 'package:dartz/dartz.dart' show Either, Unit, unit;
-import 'package:flutter/foundation.dart';
 
 import '../../../../core/errors/failure.dart';
 import '../../../../core/errors/guard.dart';
@@ -56,54 +55,30 @@ class HistoryRepositoryImpl implements HistoryRepository {
 
   HistoryTransaction _map(RecentTransactionModel m) {
     final date = DateTime.tryParse(m.transactionDate ?? '') ?? DateTime.now();
-    final category = _resolveCategory(m);
     final cleanTitle = m.description.trim();
     final cleanNote = (m.note ?? '').trim();
-
-    debugPrint(
-      '🏷️ [History] id=${m.id} desc="${m.description}" '
-      'catId=${m.categoryId} rawCat=${m.category} '
-      'mapped=${m.categoryId != null ? _categoryNameById[m.categoryId] : null}',
-    );
 
     return HistoryTransaction(
       id: m.id,
       title: cleanTitle.isEmpty ? 'Tanpa keterangan' : cleanTitle,
       amount: m.amount,
       isIncome: m.isIncome,
-      category: category,
+      category: _resolveCategory(m),
       date: date,
       createdAt: DateTime.tryParse(m.createdAt ?? '') ?? date,
       note: cleanNote.isEmpty ? null : cleanNote,
     );
   }
 
+  /// Sumber dari server didahulukan, bukan ditebak dari judul.
   String _resolveCategory(RecentTransactionModel m) {
+    if (m.isSavings) return 'Tabungan';
+
     final rawCategory = m.category?.trim() ?? '';
-    if (rawCategory.isNotEmpty) {
-      return rawCategory;
-    }
+    if (rawCategory.isNotEmpty) return rawCategory;
 
-    final categoryId = m.categoryId?.trim();
-    if (categoryId != null && categoryId.isNotEmpty) {
-      final mappedName = _categoryNameById[categoryId]?.trim();
-      if (mappedName != null && mappedName.isNotEmpty) {
-        return mappedName;
-      }
-    }
-
-    final desc = m.description.trim().toLowerCase();
-    final note = m.note?.trim().toLowerCase() ?? '';
-
-    final isSaving =
-        desc.contains('tabungan') ||
-        desc.contains('wallet') ||
-        note.contains('tabungan') ||
-        note.contains('wallet');
-
-    if (isSaving) {
-      return 'Tabungan';
-    }
+    final mappedName = _categoryNameById[m.categoryId]?.trim() ?? '';
+    if (mappedName.isNotEmpty) return mappedName;
 
     return m.isIncome ? 'Budget Bulanan' : 'Lainnya';
   }

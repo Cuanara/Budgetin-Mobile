@@ -54,8 +54,7 @@ class WishlistActions {
     }
   }
 
-  /// Arsipkan lalu tampilkan toast "Urungkan".
-  /// Jika masa tunda belum selesai, penghentian/jeda masa tunda dicatat di controller.
+  /// Arsipkan lalu tampilkan notifikasi hijau tua di bawah tanpa tombol Urungkan.
   Future<bool> archive(
     BuildContext context,
     Wishlist wishlist, {
@@ -82,13 +81,6 @@ class WishlistActions {
     showUndoToast(
       context,
       message: message ?? '${wishlist.name} diarsipkan',
-      onUndo: () async {
-        final restoreError = await controller.restore(wishlist.id);
-
-        if (restoreError != null) {
-          AppToast.error(restoreError);
-        }
-      },
     );
 
     return true;
@@ -349,119 +341,20 @@ class WishlistActions {
     Wishlist wishlist,
     int balance,
   ) {
+    final suggestionDays = wishlist.delayDays > 0 ? wishlist.delayDays : 7;
+
     return showDialog<bool>(
       context: context,
       barrierDismissible: false,
+      barrierColor: Colors.black54,
       builder: (dialogContext) {
         return PopScope(
           canPop: false,
-          child: Dialog(
-            backgroundColor: Colors.white,
-            surfaceTintColor: Colors.transparent,
-            insetPadding: const EdgeInsets.symmetric(
-              horizontal: 24,
-              vertical: 24,
-            ),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(22),
-            ),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 340),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 20, 20, 18),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Center(
-                      child: Container(
-                        width: 44,
-                        height: 44,
-                        decoration: const BoxDecoration(
-                          color: Color(0xFFFFE7E4),
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(
-                          Icons.account_balance_wallet_outlined,
-                          size: 22,
-                          color: Color(0xFFC74646),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    const Text(
-                      'Saldo belum cukup',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 20,
-                        height: 1.2,
-                        fontWeight: FontWeight.w700,
-                        color: Color(0xFFC74646),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      'Saldo tabungan ($balance) belum mencukupi target '
-                      '${wishlist.name} (${wishlist.targetAmount}). '
-                      'Pilih arahkan ke tabungan atau batalkan untuk masuk ke arsip.',
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        height: 1.4,
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: SizedBox(
-                            height: 42,
-                            child: OutlinedButton(
-                              onPressed: () {
-                                Navigator.of(dialogContext).pop(false);
-                              },
-                              style: OutlinedButton.styleFrom(
-                                shape: const StadiumBorder(),
-                              ),
-                              child: const Text(
-                                'Batalkan',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: SizedBox(
-                            height: 42,
-                            child: ElevatedButton(
-                              onPressed: () {
-                                Navigator.of(dialogContext).pop(true);
-                              },
-                              style: ElevatedButton.styleFrom(
-                                elevation: 0,
-                                shape: const StadiumBorder(),
-                              ),
-                              child: const Text(
-                                'Arahkan ke Tabungan',
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ),
+          child: BalanceNotEnoughDialogView(
+            item: wishlist,
+            balance: balance,
+            suggestionDays: suggestionDays,
+            initialRemind: true,
           ),
         );
       },

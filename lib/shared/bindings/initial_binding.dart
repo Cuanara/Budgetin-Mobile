@@ -23,6 +23,20 @@ class InitialBinding extends Bindings {
     late final DioClient dioClient;
     dioClient = DioClient(
       token: (savedToken != null && savedToken.isNotEmpty) ? savedToken : null,
+      onRefreshToken: () async {
+        final currentToken =
+            prefs.getString(AppConstants.tokenKey)?.trim();
+        if (currentToken == null || currentToken.isEmpty) return null;
+
+        final remote = Get.find<AuthRemoteDataSource>();
+        final authRes = await remote.refreshToken();
+        final newToken = authRes.accessToken.trim();
+        if (newToken.isEmpty) return null;
+
+        await prefs.setString(AppConstants.tokenKey, newToken);
+        dioClient.setToken(newToken);
+        return newToken;
+      },
       onClearSession: () async {
         await prefs.remove(AppConstants.tokenKey);
         dioClient.setToken(null);

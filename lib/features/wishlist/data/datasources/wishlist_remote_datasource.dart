@@ -1,4 +1,5 @@
 import 'package:budgetin_mobile/core/config/api_endpoint.dart';
+import 'package:budgetin_mobile/core/network/dio_error_mapper.dart';
 import 'package:dio/dio.dart';
 
 import '../../domain/entities/wishlist.dart';
@@ -134,10 +135,14 @@ class WishlistRemoteDataSourceImpl implements WishlistRemoteDataSource {
 
   @override
   Future<void> setReminder(String id, bool enabled) async {
-    // Endpoint pengingat belum ada di dokumentasi Swagger yang diberikan.
-    throw UnsupportedError(
-      'Endpoint pengingat Wishlist belum tersedia di API.',
-    );
+    try {
+      await _dio.post<dynamic>(
+        '${ApiEndpoint.wishlistById(id)}/move-to-savings',
+        data: {'notify_when_sufficient': enabled},
+      );
+    } on DioException catch (e) {
+      throw mapDioException(e);
+    }
   }
 
   List<dynamic> _extractRows(dynamic payload) {

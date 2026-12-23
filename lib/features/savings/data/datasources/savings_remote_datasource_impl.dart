@@ -71,7 +71,7 @@ class SavingsRemoteDataSourceImpl implements SavingsRemoteDataSource {
     }
   }
 
-  /// Pemindahan wishlist ke tabungan belum tersambung ke endpoint API.
+  /// POST /api/wishlists/{id}/move-to-savings
   @override
   Future<void> addWishlistTarget({
     required String id,
@@ -80,7 +80,14 @@ class SavingsRemoteDataSourceImpl implements SavingsRemoteDataSource {
     required int saved,
     String? link,
   }) async {
-    throw Exception('Pindah wishlist ke tabungan belum tersambung ke API.');
+    try {
+      await dio.post<dynamic>(
+        '${ApiEndpoint.wishlists}/${Uri.encodeComponent(id)}/move-to-savings',
+        data: const {'notify_when_sufficient': true},
+      );
+    } on DioException catch (e) {
+      throw mapDioException(e);
+    }
   }
 
   // ---------------------------------------------------------------------

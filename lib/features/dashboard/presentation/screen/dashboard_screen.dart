@@ -2,14 +2,14 @@ import 'package:budgetin_mobile/features/transactions/domain/entities/transactio
 import 'package:budgetin_mobile/features/transactions/presentation/widgets/transaction_success_dialog.dart';
 import 'package:budgetin_mobile/routes/app_routes.dart';
 import 'package:budgetin_mobile/shared/navigation/bottom_nav_router.dart';
+import 'package:budgetin_mobile/shared/widgets/app_bottom_nav.dart';
 import 'package:budgetin_mobile/shared/widgets/app_toast.dart';
+import 'package:budgetin_mobile/shared/widgets/v_gap.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/formatter.dart';
-import '../../../../shared/widgets/app_bottom_nav.dart';
-import '../../../../shared/widgets/v_gap.dart';
 import '../../../budget/presentation/controllers/budget_controller.dart';
 import '../../../transactions/presentation/controllers/transaction_controller.dart';
 import '../../../transactions/presentation/widgets/recent_transactions_section.dart';
@@ -63,7 +63,7 @@ class DashboardScreen extends GetView<DashboardController> {
       return;
     }
 
-    if (incomeCategoryId == null || expenseCategoryId == null) {
+    if (incomeCategoryId == null && expenseCategoryId == null) {
       AppToast.error('Kategori transaksi belum tersedia.');
       return;
     }

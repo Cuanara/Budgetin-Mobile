@@ -37,7 +37,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
   @override
   void initState() {
     super.initState();
-    // Merah hilang otomatis begitu field mulai diisi
     _nameC.addListener(() {
       if (_nameErr && _nameC.text.trim().isNotEmpty) {
         setState(() => _nameErr = false);

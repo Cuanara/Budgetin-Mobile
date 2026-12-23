@@ -6,7 +6,7 @@ import '../../domain/entities/wishlist.dart';
 
 enum EnoughResult { buy, later }
 
-/// Popup 1. true = Jadi, false = Tidak, null = ditutup tanpa memilih.
+/// Popup 1. true = Masih, false = Tidak, null = ditutup tanpa memilih.
 Future<bool?> showDelayEndedDialog(
   BuildContext context, {
   required Wishlist item,
@@ -56,12 +56,14 @@ Future<bool?> showDelayEndedDialog(
 }
 
 /// Popup 2: saldo cukup.
+/// Tombol "Arahkan ke Link Pembelian" hanya muncul untuk kategori Barang.
 Future<EnoughResult?> showBalanceEnoughDialog(
   BuildContext context, {
   required Wishlist item,
   required int balance,
 }) {
   final left = balance - item.targetAmount;
+  final isGoods = item.category == WishlistCategory.goods;
 
   return showDialog<EnoughResult>(
     context: context,
@@ -71,9 +73,11 @@ Future<EnoughResult?> showBalanceEnoughDialog(
       iconBg: AppColors.primarySoft,
       iconColor: AppColors.success,
       title: 'Saldo kamu cukup!',
-      subtitle: 'Barang ini bisa langsung dibeli dari tabunganmu.',
+      subtitle: isGoods
+          ? 'Wishlist ${item.name} ini bisa langsung terwujud.'
+          : 'Barang ini bisa langsung dibeli dari tabunganmu.',
       children: [
-        _ItemCard(item: item),
+        _ItemCard(item: item, showPricePrefix: isGoods),
         const SizedBox(height: 14),
         _InfoRow(
           label: 'Saldo tabungan',
@@ -85,65 +89,74 @@ Future<EnoughResult?> showBalanceEnoughDialog(
           value: Formatter.rupiah(left < 0 ? 0 : left, dot: true),
         ),
         const SizedBox(height: 16),
-        _FilledBtn(
-          label: 'Arahkan ke Link Pembelian',
-          onTap: () => Navigator.of(ctx).pop(EnoughResult.buy),
-        ),
-        const SizedBox(height: 4),
-        TextButton(
-          onPressed: () => Navigator.of(ctx).pop(EnoughResult.later),
-          style: TextButton.styleFrom(
-            foregroundColor: AppColors.textSecondary,
+        if (isGoods) ...[
+          _FilledBtn(
+            label: 'Arahkan ke Link Pembelian',
+            onTap: () => Navigator.of(ctx).pop(EnoughResult.buy),
           ),
-          child: const Text(
-            'Nanti dulu',
-            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+          const SizedBox(height: 8),
+          _OutlineBtn(
+            label: 'Nanti dulu',
+            onTap: () => Navigator.of(ctx).pop(EnoughResult.later),
           ),
-        ),
+        ] else ...[
+          _OutlineBtn(
+            label: 'Nanti dulu',
+            onTap: () => Navigator.of(ctx).pop(EnoughResult.later),
+          ),
+        ],
       ],
     ),
   );
 }
 
 /// Popup 3: saldo belum cukup.
-/// Mengembalikan nilai toggle "Kabari aku" kalau menekan tombol, null kalau ditutup.
+/// Mengembalikan nilai toggle "Kabari aku saat saldo cukup" kalau menekan tombol,
+/// atau null kalau ditutup tanpa memilih.
 Future<bool?> showBalanceNotEnoughDialog(
   BuildContext context, {
   required Wishlist item,
   required int balance,
   required int suggestionDays,
   bool initialRemind = true,
+  VoidCallback? onCancelWishlist,
 }) {
   return showDialog<bool>(
     context: context,
     barrierColor: Colors.black54,
-    builder: (_) => _NotEnoughDialog(
+    builder: (_) => BalanceNotEnoughDialogView(
       item: item,
       balance: balance,
       suggestionDays: suggestionDays,
       initialRemind: initialRemind,
+      onCancelWishlist: onCancelWishlist,
     ),
   );
 }
 
-class _NotEnoughDialog extends StatefulWidget {
-  const _NotEnoughDialog({
+class BalanceNotEnoughDialogView extends StatefulWidget {
+  const BalanceNotEnoughDialogView({
+    super.key,
     required this.item,
     required this.balance,
     required this.suggestionDays,
-    required this.initialRemind,
+    this.initialRemind = true,
+    this.onCancelWishlist,
   });
 
   final Wishlist item;
   final int balance;
   final int suggestionDays;
   final bool initialRemind;
+  final VoidCallback? onCancelWishlist;
 
   @override
-  State<_NotEnoughDialog> createState() => _NotEnoughDialogState();
+  State<BalanceNotEnoughDialogView> createState() =>
+      _BalanceNotEnoughDialogViewState();
 }
 
-class _NotEnoughDialogState extends State<_NotEnoughDialog> {
+class _BalanceNotEnoughDialogViewState
+    extends State<BalanceNotEnoughDialogView> {
   late bool _remind = widget.initialRemind;
 
   @override
@@ -153,14 +166,15 @@ class _NotEnoughDialogState extends State<_NotEnoughDialog> {
     final progress =
         target <= 0 ? 0.0 : (widget.balance / target).clamp(0.0, 1.0);
     final percent = (progress * 100).floor();
-    final perDay = (shortfall / widget.suggestionDays).ceil();
+    final days = widget.suggestionDays <= 0 ? 1 : widget.suggestionDays;
+    final perDay = (shortfall / days).ceil();
 
     return _PopupShell(
       icon: Icons.monetization_on_outlined,
       iconBg: AppColors.warningSoft,
       iconColor: AppColors.warning,
       title: 'Saldo belum cukup',
-      subtitle: 'Nabung dulu ya, sebentar lagi kamu sampai.',
+      subtitle: 'Saldo di tabungan belum cukup untuk mewujudkan wishlistmu ini',
       children: [
         _ItemCard(item: widget.item),
         const SizedBox(height: 14),
@@ -171,70 +185,74 @@ class _NotEnoughDialogState extends State<_NotEnoughDialog> {
                 borderRadius: BorderRadius.circular(8),
                 child: LinearProgressIndicator(
                   value: progress,
-                  minHeight: 8,
+                  minHeight: 7,
                   backgroundColor: AppColors.primarySoft,
-                  valueColor: const AlwaysStoppedAnimation(AppColors.success),
+                  valueColor: const AlwaysStoppedAnimation(AppColors.primary),
                 ),
               ),
             ),
-            const SizedBox(width: 8),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-              decoration: BoxDecoration(
+            const SizedBox(width: 10),
+            Text(
+              '$percent%',
+              style: const TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
                 color: AppColors.primary,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Text(
-                '$percent%',
-                style: const TextStyle(
-                  fontSize: 10,
-                  fontWeight: FontWeight.w800,
-                  color: Colors.white,
-                ),
               ),
             ),
           ],
         ),
         const SizedBox(height: 8),
         Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Expanded(
+            Flexible(
               child: Text(
                 'Saldo ${Formatter.rupiah(widget.balance, dot: true)}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
                   fontSize: 11,
                   color: AppColors.textSecondary,
                 ),
               ),
             ),
-            Text(
-              'Kurang ${Formatter.rupiah(shortfall, dot: true)}',
-              style: const TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w800,
-                color: AppColors.textPrimary,
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(
+                'Kurang ${Formatter.rupiah(shortfall, dot: true)}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.right,
+                style: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textPrimary,
+                ),
               ),
             ),
           ],
         ),
         const SizedBox(height: 12),
         Container(
-          padding: const EdgeInsets.all(10),
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           decoration: BoxDecoration(
-            color: AppColors.fieldFill,
-            borderRadius: BorderRadius.circular(10),
+            color: AppColors.primarySoft.withValues(alpha: 0.45),
+            borderRadius: BorderRadius.circular(14),
           ),
           child: Text(
-            'Saran: sisihkan sekitar Rp ${_compact(perDay)} per hari '
-            'selama ${widget.suggestionDays} hari.',
+            'Saran : sisihkan sekitar ${Formatter.rupiah(perDay, dot: true)} '
+            'per hari selama $days hari.',
+            textAlign: TextAlign.center,
             style: const TextStyle(
               fontSize: 11,
-              height: 1.4,
+              height: 1.45,
               color: AppColors.textPrimary,
             ),
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 14),
         Row(
           children: [
             const Expanded(
@@ -245,7 +263,7 @@ class _NotEnoughDialogState extends State<_NotEnoughDialog> {
                     'Kabari aku saat saldo cukup',
                     style: TextStyle(
                       fontSize: 12,
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w700,
                       color: AppColors.textPrimary,
                     ),
                   ),
@@ -260,18 +278,32 @@ class _NotEnoughDialogState extends State<_NotEnoughDialog> {
                 ],
               ),
             ),
+            const SizedBox(width: 8),
             Switch(
               value: _remind,
               onChanged: (v) => setState(() => _remind = v),
-              activeColor: Colors.white,
-              activeTrackColor: AppColors.success,
+              thumbColor: const WidgetStatePropertyAll(Colors.white),
+              trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
+              trackColor: WidgetStateProperty.resolveWith(
+                (states) => states.contains(WidgetState.selected)
+                    ? AppColors.primary
+                    : AppColors.inputBorder,
+              ),
             ),
           ],
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 14),
         _FilledBtn(
-          label: 'Oke, Nabung Dulu!',
+          label: 'Masukkan wishlist pada tabungan',
           onTap: () => Navigator.of(context).pop(_remind),
+        ),
+        const SizedBox(height: 8),
+        _OutlineBtn(
+          label: 'Batal diwujudkan',
+          onTap: () {
+            widget.onCancelWishlist?.call();
+            Navigator.of(context).pop(false);
+          },
         ),
       ],
     );
@@ -281,19 +313,6 @@ class _NotEnoughDialogState extends State<_NotEnoughDialog> {
 // ---------------------------------------------------------------------------
 // Bagian bersama
 // ---------------------------------------------------------------------------
-
-/// 80500 -> "81 rb", 2500000 -> "2,5 jt"
-String _compact(int v) {
-  if (v >= 1000000) {
-    final m = v / 1000000;
-    final s = m.toStringAsFixed(m >= 10 ? 0 : 1)
-        .replaceAll('.', ',')
-        .replaceAll(RegExp(r',0$'), '');
-    return '$s jt';
-  }
-  if (v >= 1000) return '${(v / 1000).round()} rb';
-  return '$v';
-}
 
 class _PopupShell extends StatelessWidget {
   const _PopupShell({
@@ -318,11 +337,11 @@ class _PopupShell extends StatelessWidget {
       backgroundColor: Colors.white,
       surfaceTintColor: Colors.transparent,
       insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 340),
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 24, 20, 18),
+          padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -332,25 +351,26 @@ class _PopupShell extends StatelessWidget {
                   width: 48,
                   height: 48,
                   decoration: BoxDecoration(color: iconBg, shape: BoxShape.circle),
-                  child: Icon(icon, size: 24, color: iconColor),
+                  child: Icon(icon, size: 22, color: iconColor),
                 ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 14),
               Text(
                 title,
                 textAlign: TextAlign.center,
                 style: const TextStyle(
-                  fontSize: 18,
+                  fontSize: 20,
                   fontWeight: FontWeight.w800,
-                  color: AppColors.primary,
+                  color: AppColors.textPrimary,
                 ),
               ),
-              const SizedBox(height: 4),
+              const SizedBox(height: 6),
               Text(
                 subtitle,
                 textAlign: TextAlign.center,
                 style: const TextStyle(
                   fontSize: 11,
+                  height: 1.4,
                   color: AppColors.textSecondary,
                 ),
               ),
@@ -365,40 +385,47 @@ class _PopupShell extends StatelessWidget {
 }
 
 class _ItemCard extends StatelessWidget {
-  const _ItemCard({required this.item});
+  const _ItemCard({
+    required this.item,
+    this.showPricePrefix = false,
+  });
 
   final Wishlist item;
+  final bool showPricePrefix;
 
   @override
   Widget build(BuildContext context) {
-    final initial = item.name.isEmpty ? '?' : item.name[0].toUpperCase();
+    final initial = item.name.trim().isEmpty
+        ? '?'
+        : item.name.trim()[0].toUpperCase();
+    final priceText = Formatter.rupiah(item.targetAmount, dot: true);
 
     return Container(
-      padding: const EdgeInsets.all(10),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: AppColors.fieldFill,
-        borderRadius: BorderRadius.circular(10),
+        color: AppColors.primarySoft.withValues(alpha: 0.45),
+        borderRadius: BorderRadius.circular(14),
       ),
       child: Row(
         children: [
           Container(
-            width: 28,
-            height: 28,
+            width: 34,
+            height: 34,
             alignment: Alignment.center,
-            decoration: const BoxDecoration(
-              color: AppColors.primary,
-              shape: BoxShape.circle,
+            decoration: BoxDecoration(
+              color: AppColors.primarySoft,
+              borderRadius: BorderRadius.circular(10),
             ),
             child: Text(
               initial,
               style: const TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w800,
-                color: Colors.white,
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: AppColors.primary,
               ),
             ),
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -409,14 +436,15 @@ class _ItemCard extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     fontSize: 12,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w700,
                     color: AppColors.textPrimary,
                   ),
                 ),
+                const SizedBox(height: 2),
                 Text(
-                  'Harga ${Formatter.rupiah(item.targetAmount, dot: true)}',
+                  showPricePrefix ? 'Harga $priceText' : priceText,
                   style: const TextStyle(
-                    fontSize: 10,
+                    fontSize: 11,
                     color: AppColors.textSecondary,
                   ),
                 ),
@@ -449,7 +477,7 @@ class _InfoRow extends StatelessWidget {
           value,
           style: const TextStyle(
             fontSize: 12,
-            fontWeight: FontWeight.w800,
+            fontWeight: FontWeight.w700,
             color: AppColors.textPrimary,
           ),
         ),
@@ -467,7 +495,7 @@ class _FilledBtn extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: 46,
+      height: 44,
       child: ElevatedButton(
         onPressed: onTap,
         style: ElevatedButton.styleFrom(
@@ -478,6 +506,7 @@ class _FilledBtn extends StatelessWidget {
         ),
         child: Text(
           label,
+          textAlign: TextAlign.center,
           style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
         ),
       ),
@@ -494,17 +523,18 @@ class _OutlineBtn extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: 46,
+      height: 44,
       child: OutlinedButton(
         onPressed: onTap,
         style: OutlinedButton.styleFrom(
-          foregroundColor: AppColors.textPrimary,
+          foregroundColor: AppColors.textSecondary,
           side: const BorderSide(color: AppColors.inputBorder),
           shape: const StadiumBorder(),
         ),
         child: Text(
           label,
-          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+          textAlign: TextAlign.center,
+          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
         ),
       ),
     );

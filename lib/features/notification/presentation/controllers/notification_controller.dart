@@ -7,6 +7,7 @@ import 'package:budgetin_mobile/routes/app_routes.dart';
 import 'package:get/get.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../../core/constants/app_constants.dart';
 import '../../../../core/usecase/usecase.dart';
 import '../../../../shared/widgets/app_toast.dart';
 import '../../../profile/presentation/controllers/profile_controller.dart';
@@ -191,7 +192,20 @@ class NotificationController extends GetxController {
 
   void setFilter(NotificationFilter value) => filter.value = value;
 
+  /// Data akun hanya boleh diminta kalau token login tersimpan.
+  bool get _isLoggedIn {
+    final token = Get.find<SharedPreferences>().getString(AppConstants.tokenKey);
+    return token != null && token.trim().isNotEmpty;
+  }
+
   Future<void> load({bool showLoading = true}) async {
+    // Belum login: jangan panggil server (401 akan melempar user ke Login).
+    if (!_isLoggedIn) {
+      notifications.clear();
+      isLoading.value = false;
+      return;
+    }
+
     if (showLoading) {
       isLoading.value = true;
     }

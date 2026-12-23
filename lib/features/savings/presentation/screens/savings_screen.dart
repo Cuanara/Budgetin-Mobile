@@ -10,6 +10,7 @@ import '../../../../shared/widgets/app_toast.dart';
 import '../../../../shared/widgets/brand_logo.dart';
 import '../../../notification/presentation/widgets/notification_bell.dart';
 import '../../../profile/presentation/widgets/account_menu_button.dart';
+import '../../domain/entities/savings_target.dart';
 import '../controllers/savings_controller.dart';
 import '../widgets/add_target_dialog.dart';
 import '../widgets/savings_rows.dart';
@@ -293,7 +294,7 @@ class _AchievedSummaryCard extends StatelessWidget {
   }
 }
 
-/// Baris dropdown Wishlist otomatis dengan pesan kosong saat diperluas.
+/// Baris dropdown Wishlist yang menampilkan daftar item wishlist dari controller.
 class _SavingsWishlistDropdown extends StatefulWidget {
   const _SavingsWishlistDropdown({super.key});
 
@@ -308,54 +309,141 @@ class _SavingsWishlistDropdownState extends State<_SavingsWishlistDropdown> {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        InkWell(
-          onTap: () => setState(() => _isExpanded = !_isExpanded),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: _rowHeight),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14),
-              child: Row(
-                children: [
-                  const SavingsIconBox(Icons.favorite_border),
-                  const SizedBox(width: 12),
-                  const Expanded(
-                    child: Text(
-                      'Wishlist',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.textPrimary,
+    final c = Get.find<SavingsController>();
+
+    return Obx(() {
+      final wishlistItems = c.wishlist;
+
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          InkWell(
+            onTap: () => setState(() => _isExpanded = !_isExpanded),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: _rowHeight),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                child: Row(
+                  children: [
+                    const SavingsIconBox(Icons.favorite_border),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        wishlistItems.isEmpty
+                            ? 'Wishlist'
+                            : 'Wishlist (${wishlistItems.length})',
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.textPrimary,
+                        ),
                       ),
                     ),
+                    Icon(
+                      _isExpanded
+                          ? Icons.keyboard_arrow_up_rounded
+                          : Icons.keyboard_arrow_down_rounded,
+                      size: 20,
+                      color: AppColors.textPrimary,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          if (_isExpanded) ...[
+            if (wishlistItems.isEmpty)
+              const Padding(
+                padding: EdgeInsets.fromLTRB(14, 4, 14, 18),
+                child: Text(
+                  'Belum ada wishlist.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: AppColors.textSecondary,
                   ),
-                  Icon(
-                    _isExpanded
-                        ? Icons.keyboard_arrow_up_rounded
-                        : Icons.keyboard_arrow_down_rounded,
-                    size: 20,
+                ),
+              )
+            else
+              for (var i = 0; i < wishlistItems.length; i++) ...[
+                const Divider(
+                  height: 1,
+                  indent: 14,
+                  endIndent: 14,
+                  color: AppColors.inputBorder,
+                ),
+                _WishlistSubRow(item: wishlistItems[i]),
+              ],
+          ],
+        ],
+      );
+    });
+  }
+}
+
+class _WishlistSubRow extends StatelessWidget {
+  const _WishlistSubRow({required this.item});
+
+  final SavingsTarget item;
+
+  @override
+  Widget build(BuildContext context) {
+    final targetText = item.hasTarget
+        ? ' dari ${Formatter.rupiah(item.target!, dot: true)}'
+        : '';
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(28, 10, 14, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  item.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
                     color: AppColors.textPrimary,
                   ),
-                ],
+                ),
               ),
+              const SizedBox(width: 8),
+              Text(
+                '${item.percent}%',
+                style: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.primary,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            '${Formatter.rupiah(item.saved, dot: true)}$targetText',
+            style: const TextStyle(
+              fontSize: 11,
+              color: AppColors.textSecondary,
             ),
           ),
-        ),
-        if (_isExpanded)
-          const Padding(
-            padding: EdgeInsets.fromLTRB(14, 4, 14, 18),
-            child: Text(
-              'Belum ada wishlist.',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 12,
-                color: AppColors.textSecondary,
+          if (item.hasTarget) ...[
+            const SizedBox(height: 6),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(6),
+              child: LinearProgressIndicator(
+                value: item.progress,
+                minHeight: 6,
+                backgroundColor: AppColors.primarySoft,
+                valueColor: const AlwaysStoppedAnimation(AppColors.primary),
               ),
             ),
-          ),
-      ],
+          ],
+        ],
+      ),
     );
   }
 }
