@@ -22,6 +22,7 @@ class AuthController extends GetxController {
     required this.forgotPasswordUseCase,
     required this.resetPasswordUseCase,
     required this.googleAuth,
+    this.onAuthenticated,
   });
 
   final LoginUseCase loginUseCase;
@@ -31,6 +32,10 @@ class AuthController extends GetxController {
   final ForgotPasswordUseCase forgotPasswordUseCase;
   final ResetPasswordUseCase resetPasswordUseCase;
   final GoogleAuthService googleAuth;
+
+  /// Hook opsional yang dipanggil setelah login email/Google berhasil
+  /// (misalnya untuk mengirim FCM token ke `/api/users/token-device`).
+  final Future<void> Function()? onAuthenticated;
 
   final isLoading = false.obs;
   final isGoogleLoading = false.obs;
@@ -43,6 +48,16 @@ class AuthController extends GetxController {
   void _reset() {
     errorMessage.value = null;
     fieldErrors.clear();
+  }
+
+  Future<void> _runPostAuthHook() async {
+    final callback = onAuthenticated;
+    if (callback == null) return;
+    try {
+      await callback();
+    } catch (e) {
+      debugPrint('Post-auth hook warning: $e');
+    }
   }
 
   Future<void> login({
@@ -69,8 +84,8 @@ class AuthController extends GetxController {
 
     isLoading.value = false;
 
-    result.fold(
-      (failure) {
+    await result.fold<Future<void>>(
+      (failure) async {
         if (failure is ServerFailure &&
             (failure.statusCode == 401 || failure.statusCode == 422)) {
           errorMessage.value = 'Email atau password salah. Coba lagi';
@@ -78,9 +93,10 @@ class AuthController extends GetxController {
           errorMessage.value = failure.message;
         }
       },
-      (_) {
+      (_) async {
         // BARU: hanya di memori, supaya kolom Password di Profil bisa dilihat
         SessionPassword.save(password);
+        await _runPostAuthHook();
         Get.offAllNamed(AppRoutes.dashboard);
       },
     );
@@ -102,8 +118,8 @@ class AuthController extends GetxController {
         ),
       );
 
-      result.fold(
-        (failure) {
+      await result.fold<Future<void>>(
+        (failure) async {
           if (failure is ServerFailure && failure.statusCode == 401) {
             errorMessage.value =
                 'Token Google tidak valid atau sudah kedaluwarsa.';
@@ -115,8 +131,9 @@ class AuthController extends GetxController {
             errorMessage.value = failure.message;
           }
         },
-        (_) {
+        (_) async {
           SessionPassword.clear(); // BARU: akun Google tidak memakai password
+          await _runPostAuthHook();
           Get.offAllNamed(AppRoutes.dashboard);
         },
       );

@@ -7,4 +7,8 @@ abstract class NotificationRepository {
   Future<Either<Failure, Unit>> markAsRead(String id);
   Future<Either<Failure, Unit>> markAllAsRead();
   Future<Either<Failure, Unit>> deleteNotification(String id);
+  Future<Either<Failure, Unit>> registerDeviceToken({
+    required String token,
+    required String platform,
+  });
 }

@@ -208,50 +208,35 @@ class _HistoryExportButtonState extends State<HistoryExportButton> {
 
   @override
   Widget build(BuildContext context) {
-    // Ukuran disamakan dengan tag "n transaksi".
-    return Material(
-      color: AppColors.fieldFill,
-      borderRadius: BorderRadius.circular(12),
-      child: InkWell(
-        onTap: _isDownloading ? null : _pickPeriodAndDownload,
-        borderRadius: BorderRadius.circular(12),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: AppColors.inputBorder),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (_isDownloading)
-                const SizedBox(
-                  width: 12,
-                  height: 12,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 1.6,
-                    color: AppColors.primary,
-                  ),
-                )
-              else
-                const Icon(
-                  Icons.file_download_outlined,
-                  size: 13,
-                  color: AppColors.primary,
-                ),
-              const SizedBox(width: 6),
-              Text(
-                _isDownloading
-                    ? 'Menyiapkan Excel...'
-                    : 'Unduh Riwayat Transaksi',
-                maxLines: 1,
-                style: const TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.textPrimary,
-                ),
-              ),
-            ],
+    // Bulat 44, sama dengan tombol filter di sebelahnya.
+    return Tooltip(
+      message:
+          _isDownloading ? 'Menyiapkan Excel...' : 'Unduh Riwayat Transaksi',
+      child: Material(
+        color: AppColors.primary,
+        shape: const CircleBorder(),
+        child: InkWell(
+          onTap: _isDownloading ? null : _pickPeriodAndDownload,
+          customBorder: const CircleBorder(),
+          child: SizedBox(
+            width: 44,
+            height: 44,
+            child: Center(
+              child: _isDownloading
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : const Icon(
+                      Icons.file_download_outlined,
+                      size: 20,
+                      color: Colors.white,
+                    ),
+            ),
           ),
         ),
       ),

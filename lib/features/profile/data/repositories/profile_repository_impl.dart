@@ -4,6 +4,8 @@ import '../../../../core/errors/failure.dart';
 import '../../../../core/errors/guard.dart';
 import '../../domain/entities/user_profile.dart';
 import '../../domain/repositories/profile_repository.dart';
+import '../../presentation/controllers/profile_controller.dart'
+    show NotificationSettingsPayload;
 import '../datasources/profile_remote_datasource.dart';
 
 class ProfileRepositoryImpl implements ProfileRepository {
@@ -59,6 +61,29 @@ class ProfileRepositoryImpl implements ProfileRepository {
   ) {
     return guardCall(() async {
       await remote.updatePreference(preference, value);
+      return unit;
+    });
+  }
+
+  @override
+  Future<Either<Failure, NotificationSettingsPayload?>>
+      getNotificationSettings() {
+    return guardCall(() => remote.getNotificationSettings());
+  }
+
+  @override
+  Future<Either<Failure, NotificationSettingsPayload>>
+      createNotificationSettings(NotificationSettingsPayload payload) {
+    return guardCall(() => remote.createNotificationSettings(payload));
+  }
+
+  @override
+  Future<Either<Failure, Unit>> updateNotificationSettings(
+    String settingId,
+    NotificationSettingsPayload payload,
+  ) {
+    return guardCall(() async {
+      await remote.updateNotificationSettings(settingId, payload);
       return unit;
     });
   }

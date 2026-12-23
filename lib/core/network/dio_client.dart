@@ -1,9 +1,14 @@
 import 'package:dio/dio.dart';
 import '../config/env.dart';
 import 'api_logger_interceptor.dart';
+import 'auth_interceptor.dart';
 
 class DioClient {
-  DioClient({String? token}) {
+  DioClient({
+    String? token,
+    required Future<void> Function() onClearSession,
+    required void Function() onSessionExpired,
+  }) {
     _token = token;
 
     dio = Dio(
@@ -16,14 +21,10 @@ class DioClient {
     );
 
     dio.interceptors.addAll([
-      InterceptorsWrapper(
-        onRequest: (options, handler) {
-          final t = _token;
-          if (t != null && t.isNotEmpty) {
-            options.headers['Authorization'] = 'Bearer $t';
-          }
-          handler.next(options);
-        },
+      AuthInterceptor(
+        getToken: () => _token,
+        clearSession: onClearSession,
+        onSessionExpired: onSessionExpired,
       ),
       ApiLoggerInterceptor(),
     ]);

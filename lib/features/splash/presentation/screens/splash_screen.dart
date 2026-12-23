@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:budgetin_mobile/features/notification/presentation/controllers/notification_controller.dart';
 import 'package:budgetin_mobile/features/onboarding/data/datasources/onboarding_local_datasource.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -27,7 +29,7 @@ class _SplashScreenState extends State<SplashScreen>
     'assets/images/kancing.png',
     'assets/images/koin-besar.png',
     'assets/images/koin-kecil.png',
-    'assets/images/teks.png',
+    'assets/images/budgetin.png',
   ];
 
   // ===== Ukuran =====
@@ -94,7 +96,7 @@ class _SplashScreenState extends State<SplashScreen>
     _title = _step(0.52, 0.70, Curves.easeOutCubic);
     _typing = _step(0.68, 0.96, Curves.linear);
 
-       _ctrl.addStatusListener((s) async {
+    _ctrl.addStatusListener((s) async {
       if (s == AnimationStatus.completed) {
         await Future.delayed(const Duration(milliseconds: 400));
         if (!mounted) return;
@@ -108,9 +110,13 @@ class _SplashScreenState extends State<SplashScreen>
           return;
         }
 
-        // 2. Sudah onboarding -> cek token seperti biasa
-        final token = prefs.getString(AppConstants.tokenKey);
+        // 2. Sudah onboarding -> cek token tersimpan
+        final token = prefs.getString(AppConstants.tokenKey)?.trim();
         final hasToken = token != null && token.isNotEmpty;
+
+        if (hasToken && Get.isRegistered<NotificationController>()) {
+          unawaited(Get.find<NotificationController>().syncDeviceToken());
+        }
 
         Get.offAllNamed(hasToken ? AppRoutes.dashboard : AppRoutes.login);
       }
@@ -346,7 +352,7 @@ class _SplashScreenState extends State<SplashScreen>
                         text: p1,
                         style: TextStyle(
                           color: AppColors.success,
-                          fontWeight: FontWeight.w600
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                       TextSpan(

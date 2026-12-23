@@ -1,10 +1,19 @@
+import 'dart:async';
+
 import 'package:dartz/dartz.dart' show Either, Unit;
 import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
 
 import '../../../../core/errors/failure.dart';
 import '../../../../core/usecase/usecase.dart';
+import '../../../dashboard/presentation/controllers/dashboard_controller.dart';
+import '../../../history/presentation/controllers/history_controller.dart';
+import '../../../notification/data/services/local_notification_service.dart';
+import '../../../notification/domain/entities/app_notification.dart';
+import '../../../notification/presentation/controllers/notification_controller.dart';
 import '../../../savings/domain/usecases/get_savings_usecase.dart';
+import '../../../savings/presentation/controllers/savings_controller.dart';
+import '../../../transactions/presentation/controllers/transaction_controller.dart';
 import '../../domain/entities/wishlist.dart';
 import '../../domain/entities/wishlist_input.dart';
 import '../../domain/usecases/add_wishlist_usecase.dart';
@@ -191,14 +200,14 @@ class WishlistController extends GetxController {
     return null;
   }
 
+  /// Total target semua wishlist aktif dikurangi saldo tabungan Wishlist.
   int get needMore {
-    final largestTarget = _activeItems.fold<int>(
+    final totalTarget = _activeItems.fold<int>(
       0,
-      (largest, wishlist) =>
-          wishlist.targetAmount > largest ? wishlist.targetAmount : largest,
+      (total, wishlist) => total + wishlist.targetAmount,
     );
 
-    final remaining = largestTarget - savingsBalance.value;
+    final remaining = totalTarget - savingsBalance.value;
     return remaining > 0 ? remaining : 0;
   }
 
@@ -412,12 +421,97 @@ class WishlistController extends GetxController {
     quickFilter.value = value;
   }
 
-  Future<String?> add(WishlistInput input) {
-    return _run(() => _add(input));
+  Future<String?> add(WishlistInput input) async {
+    final oldIds = items.map((w) => w.id).toSet();
+    final error = await _run(() => _add(input));
+
+    if (error == null) {
+      // Tidak ditunggu supaya dialog "tersimpan" langsung muncul.
+      for (final wishlist in items.where((w) => !oldIds.contains(w.id))) {
+        unawaited(_notifyDelayStarted(wishlist));
+      }
+    }
+    return error;
   }
 
-  Future<String?> confirmPurchase(String id) {
-    return _run(() => _confirm(id));
+  /// Notifikasi "masa tunda dimulai" untuk wishlist yang baru ditambahkan.
+  Future<void> _notifyDelayStarted(Wishlist wishlist) async {
+    if (wishlist.isDelayOver) return;
+
+    try {
+      final item = AppNotification(
+        id: '${NotificationController.localPrefix}${wishlist.id}',
+        kind: NotificationKind.delayStarted,
+        title: 'Masa Tunda Dimulai',
+        message:
+            '“${wishlist.name}” masuk wishlist. Masa tunda '
+            '${wishlist.remainingDelayDays} hari ke depan sudah dimulai.',
+        createdAt: DateTime.now(),
+        wishlistId: wishlist.id,
+      );
+
+      await LocalNotificationService.instance.init();
+
+      if (Get.isRegistered<NotificationController>()) {
+        final notifications = Get.find<NotificationController>();
+        // Notifikasi baru dari server otomatis ditampilkan oleh load().
+        await notifications.load(showLoading: false);
+
+        final sentByServer = notifications.notifications.any(
+          (n) =>
+              !n.id.startsWith(NotificationController.localPrefix) &&
+              n.kind == NotificationKind.delayStarted &&
+              (n.wishlistId == wishlist.id ||
+                  DateTime.now().difference(n.createdAt).inMinutes.abs() < 2),
+        );
+        if (!sentByServer) await notifications.addLocal(item);
+      } else {
+        await NotificationController.saveLocal(item);
+        await LocalNotificationService.instance.showSystemNotification(item);
+      }
+    } catch (error) {
+      debugPrint('⚠️ [Wishlist] notifikasi masa tunda gagal: $error');
+    }
+  }
+
+  Future<String?> confirmPurchase(String id) async {
+    final error = await _run(() => _confirm(id));
+    if (error == null) await _refreshAfterPurchase();
+    return error;
+  }
+
+  /// Pembelian mengubah saldo dan riwayat, jadi layar lain ikut dimuat ulang.
+  Future<void> _refreshAfterPurchase() async {
+    Future<void> safely(String label, Future<void> Function() action) async {
+      try {
+        await action();
+      } catch (error) {
+        debugPrint('⚠️ [Wishlist] refresh $label gagal: $error');
+      }
+    }
+
+    // loadRecent() sekaligus memuat ulang Budget.
+    if (Get.isRegistered<TransactionController>()) {
+      await safely('riwayat', Get.find<TransactionController>().loadRecent);
+    }
+
+    if (Get.isRegistered<HistoryController>()) {
+      await safely(
+        'halaman Riwayat',
+        () => Get.find<HistoryController>().load(silent: true),
+      );
+    }
+
+    if (Get.isRegistered<DashboardController>()) {
+      await safely('Dashboard', Get.find<DashboardController>().refreshAll);
+    }
+
+    if (Get.isRegistered<SavingsController>()) {
+      await safely(
+        'Tabungan',
+        () => Get.find<SavingsController>().load(silent: true),
+      );
+    }
   }
 
   /// Mengarsipkan wishlist dan menghentikan/menjeda masa tunda jika belum selesai.

@@ -23,10 +23,7 @@ class AccountBinding extends Bindings {
   void dependencies() {
     // Notifikasi
     Get.lazyPut<NotificationRemoteDataSource>(
-      () => NotificationRemoteDataSourceImpl(
-        Get.find<DioClient>().dio,
-        fallback: NotificationMockDataSource(),
-      ),
+      () => NotificationRemoteDataSourceImpl(Get.find<DioClient>().dio),
       fenix: true,
     );
     Get.lazyPut<NotificationRepository>(

@@ -1,6 +1,5 @@
 import 'package:budgetin_mobile/core/network/dio_client.dart';
 import 'package:budgetin_mobile/features/history/presentation/screens/history_detail_screen.dart';
-import 'package:budgetin_mobile/shared/widgets/search_sort_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -97,9 +96,6 @@ class HistoryScreen extends GetView<HistoryController> {
 
             final list = controller.visible;
             final tab = controller.tab.value;
-            final category = controller.category.value;
-            final summary =
-                '${list.length} transaksi${category != null ? ' · $category' : ''}';
 
             return RefreshIndicator(
               color: AppColors.primary,
@@ -132,17 +128,6 @@ class HistoryScreen extends GetView<HistoryController> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            // Jumlah transaksi di kiri, tombol unduh di kanan.
-                            Row(
-                              children: [
-                                _Tag(summary, filled: true),
-                                const Spacer(),
-                                HistoryExportButton(
-                                  dio: Get.find<DioClient>().dio,
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 12),
                             _Tabs(selected: tab, onChanged: controller.setTab),
                             const SizedBox(height: 8),
                             if (list.isEmpty)
@@ -170,7 +155,7 @@ class HistoryScreen extends GetView<HistoryController> {
                                   ),
                                 _Tile(
                                   item: list[index],
-                                  onTap: () =>
+                                  onView: () =>
                                       _openDetail(context, list[index]),
                                 ),
                               ],
@@ -243,19 +228,52 @@ class _SearchRow extends GetView<HistoryController> {
 
   final VoidCallback onFilter;
 
-  static const Color _filterColor = Color(0xFF0B5144);
+  // Gaya disamakan dengan WishlistSearchRow.
+  Widget _buildSearchField() {
+    OutlineInputBorder border(Color color) {
+      return OutlineInputBorder(
+        borderRadius: BorderRadius.circular(24),
+        borderSide: BorderSide(color: color),
+      );
+    }
+
+    return SizedBox(
+      height: 44,
+      child: TextFormField(
+        // Teks tetap ada saat kolom dibuat ulang.
+        initialValue: controller.query.value,
+        onChanged: (value) => controller.query.value = value,
+        textAlignVertical: TextAlignVertical.center,
+        style: const TextStyle(fontSize: 13, color: AppColors.textPrimary),
+        decoration: InputDecoration(
+          hintText: 'Cari',
+          hintStyle: const TextStyle(
+            fontSize: 13,
+            color: AppColors.textSecondary,
+          ),
+          prefixIcon: const Icon(
+            Icons.search,
+            size: 20,
+            color: AppColors.textSecondary,
+          ),
+          filled: true,
+          fillColor: Colors.white,
+          isDense: true,
+          contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+          enabledBorder: border(AppColors.inputBorder),
+          focusedBorder: border(AppColors.primary),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     return Row(
       children: [
-        Expanded(
-          child: SearchSortBar(
-            hintText: 'Cari riwayat...',
-            onSearch: (value) => controller.query.value = value,
-            height: 46,
-          ),
-        ),
+        Expanded(child: _buildSearchField()),
+        const SizedBox(width: 8),
+        HistoryExportButton(dio: Get.find<DioClient>().dio),
         const SizedBox(width: 8),
         Obx(() {
           final hasActiveFilter = controller.hasActiveFilter;
@@ -264,29 +282,30 @@ class _SearchRow extends GetView<HistoryController> {
             clipBehavior: Clip.none,
             children: [
               Material(
-                color: Colors.white,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  side: const BorderSide(color: _filterColor),
-                ),
+                color: AppColors.primary,
+                shape: const CircleBorder(),
                 child: InkWell(
                   onTap: onFilter,
-                  borderRadius: BorderRadius.circular(12),
+                  customBorder: const CircleBorder(),
                   child: const SizedBox(
-                    width: 46,
-                    height: 46,
-                    child: Icon(Icons.tune, size: 20, color: _filterColor),
+                    width: 44,
+                    height: 44,
+                    child: Icon(
+                      Icons.filter_list,
+                      size: 20,
+                      color: Colors.white,
+                    ),
                   ),
                 ),
               ),
               if (hasActiveFilter)
                 Positioned(
-                  top: -3,
-                  right: -3,
+                  top: 0,
+                  right: 0,
                   child: IgnorePointer(
                     child: Container(
-                      width: 10,
-                      height: 10,
+                      width: 11,
+                      height: 11,
                       decoration: BoxDecoration(
                         color: AppColors.expense,
                         shape: BoxShape.circle,
@@ -362,85 +381,104 @@ class _Tabs extends StatelessWidget {
 }
 
 class _Tile extends StatelessWidget {
-  const _Tile({required this.item, required this.onTap});
+  const _Tile({required this.item, required this.onView});
 
   final HistoryTransaction item;
-  final VoidCallback onTap;
+  final VoidCallback onView;
 
   @override
   Widget build(BuildContext context) {
     final titleText =
         item.title.trim().isEmpty ? 'Tanpa keterangan' : item.title.trim();
-    final noteText = (item.note ?? '').trim();
 
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    titleText,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.textPrimary,
-                    ),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  titleText,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.textPrimary,
                   ),
                 ),
-                const SizedBox(width: 8),
-                Text(
-                  Formatter.rupiahSigned(item.amount, income: item.isIncome),
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: item.isIncome
-                        ? AppColors.primary
-                        : AppColors.expense,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 2),
-            Text(
-              formatDate(item.date),
-              style: const TextStyle(
-                fontSize: 10,
-                color: AppColors.textSecondary,
               ),
-            ),
-            if (noteText.isNotEmpty && noteText != titleText) ...[
-              const SizedBox(height: 4),
+              const SizedBox(width: 8),
               Text(
-                noteText,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 11,
-                  color: AppColors.textSecondary,
+                Formatter.rupiahSigned(item.amount, income: item.isIncome),
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color:
+                      item.isIncome ? AppColors.primary : AppColors.expense,
                 ),
               ),
             ],
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                _Tag(item.typeLabel, softGreen: true),
-                _Tag(
-                  HistoryController.normalizeCategory(item.category),
-                  softGreen: true,
-                ),
-              ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            formatDate(item.date),
+            style: const TextStyle(
+              fontSize: 11,
+              color: AppColors.textSecondary,
             ),
-          ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Expanded(
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: [
+                    _Tag(item.typeLabel),
+                    _Tag(HistoryController.normalizeCategory(item.category)),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              _ViewButton(onTap: onView),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Tombol mata untuk melihat detail transaksi.
+class _ViewButton extends StatelessWidget {
+  const _ViewButton({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: 'Lihat transaksi',
+      child: Material(
+        color: AppColors.primary,
+        borderRadius: BorderRadius.circular(10),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(10),
+          child: const SizedBox(
+            width: 34,
+            height: 34,
+            child: Icon(
+              Icons.visibility_outlined,
+              size: 18,
+              color: Colors.white,
+            ),
+          ),
         ),
       ),
     );
@@ -448,43 +486,26 @@ class _Tile extends StatelessWidget {
 }
 
 class _Tag extends StatelessWidget {
-  const _Tag(
-    this.text, {
-    this.filled = false,
-    this.softGreen = false,
-  });
+  const _Tag(this.text);
 
   final String text;
-  final bool filled;
-  final bool softGreen;
 
   @override
   Widget build(BuildContext context) {
-    final backgroundColor = softGreen
-        ? const Color(0xFFEAF4EE)
-        : (filled ? AppColors.fieldFill : Colors.white);
-    final borderColor = softGreen
-        ? const Color(0xFFEAF4EE)
-        : AppColors.inputBorder;
-    final textColor = softGreen
-        ? const Color(0xFF164D39)
-        : AppColors.textPrimary;
-
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
       decoration: BoxDecoration(
-        color: backgroundColor,
+        color: const Color(0xFFEAF4EE),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: borderColor),
       ),
       child: Text(
         text,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: TextStyle(
+        style: const TextStyle(
           fontSize: 11,
           fontWeight: FontWeight.w600,
-          color: textColor,
+          color: Color(0xFF164D39),
         ),
       ),
     );

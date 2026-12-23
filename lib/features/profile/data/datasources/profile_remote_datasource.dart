@@ -1,8 +1,10 @@
+import 'package:budgetin_mobile/core/config/api_endpoint.dart';
 import 'package:dio/dio.dart';
 
-import '../../../../core/config/api_endpoint.dart';
 import '../../../../core/network/dio_error_mapper.dart';
 import '../../domain/entities/user_profile.dart';
+import '../../presentation/controllers/profile_controller.dart'
+    show NotificationSettingsPayload;
 
 abstract class ProfileRemoteDataSource {
   Future<UserProfile> getProfile();
@@ -26,6 +28,17 @@ abstract class ProfileRemoteDataSource {
 
   Future<void> updatePreference(NotificationPreference preference, bool value);
 
+  Future<NotificationSettingsPayload?> getNotificationSettings();
+
+  Future<NotificationSettingsPayload> createNotificationSettings(
+    NotificationSettingsPayload payload,
+  );
+
+  Future<void> updateNotificationSettings(
+    String settingId,
+    NotificationSettingsPayload payload,
+  );
+
   Future<void> changePassword({
     required String currentPassword,
     required String newPassword,
@@ -44,6 +57,16 @@ class ProfileRemoteDataSourceImpl implements ProfileRemoteDataSource {
     NotificationPreference.balanceEnough: true,
     NotificationPreference.transactionSuccess: false,
   };
+
+  String? _cachedSettingId;
+
+  String _settingsPath({String? id}) {
+    final basePath = _dio.options.baseUrl.toLowerCase().endsWith('/api')
+        ? '/settings'
+        : '/api/settings';
+    if (id == null || id.trim().isEmpty) return basePath;
+    return '$basePath/${Uri.encodeComponent(id.trim())}';
+  }
 
   @override
   Future<UserProfile> getProfile() async {
@@ -70,15 +93,9 @@ class ProfileRemoteDataSourceImpl implements ProfileRemoteDataSource {
         if (phoneNumber != null) 'phone_number': phoneNumber.trim(),
       };
 
-      final response = await _dio.put<dynamic>(
-        '/users/$cleanId',
-        data: body,
-      );
+      final response = await _dio.put<dynamic>('/users/$cleanId', data: body);
 
-      return _mapUserResponse(
-        response.data,
-        fallbackId: cleanId,
-      );
+      return _mapUserResponse(response.data, fallbackId: cleanId);
     } on DioException catch (e) {
       throw mapDioException(e);
     }
@@ -115,10 +132,7 @@ class ProfileRemoteDataSourceImpl implements ProfileRemoteDataSource {
         data: payload,
       );
 
-      return _mapUserResponse(
-        response.data,
-        fallbackId: cleanId,
-      );
+      return _mapUserResponse(response.data, fallbackId: cleanId);
     } on DioException catch (e) {
       throw mapDioException(e);
     }
@@ -129,8 +143,182 @@ class ProfileRemoteDataSourceImpl implements ProfileRemoteDataSource {
     NotificationPreference preference,
     bool value,
   ) async {
-    // Preferensi masih lokal karena endpoint-nya belum tersedia.
     _localPreferences[preference] = value;
+
+    final currentPayload = NotificationSettingsPayload(
+      id: _cachedSettingId,
+      delayEnded: _localPreferences[NotificationPreference.delayEnded] ?? false,
+      dayBefore: _localPreferences[NotificationPreference.dayBefore] ?? false,
+      balanceEnough:
+          _localPreferences[NotificationPreference.balanceEnough] ?? false,
+      transactionSuccess:
+          _localPreferences[NotificationPreference.transactionSuccess] ?? false,
+    );
+
+    if (_cachedSettingId != null && _cachedSettingId!.isNotEmpty) {
+      await updateNotificationSettings(_cachedSettingId!, currentPayload);
+    } else {
+      final created = await createNotificationSettings(currentPayload);
+      if (created.id != null && created.id!.trim().isNotEmpty) {
+        _cachedSettingId = created.id!.trim();
+      }
+    }
+  }
+
+  @override
+  Future<NotificationSettingsPayload?> getNotificationSettings() async {
+    try {
+      final response = await _dio.get<dynamic>(_settingsPath());
+      final parsed = _parseSettingsResponse(response.data);
+      if (parsed == null) return null;
+
+      if (parsed.id != null && parsed.id!.trim().isNotEmpty) {
+        _cachedSettingId = parsed.id!.trim();
+      }
+      _syncLocalPreferences(parsed);
+      return parsed;
+    } on DioException catch (e) {
+      throw mapDioException(e);
+    }
+  }
+
+  @override
+  Future<NotificationSettingsPayload> createNotificationSettings(
+    NotificationSettingsPayload payload,
+  ) async {
+    try {
+      final response = await _dio.post<dynamic>(
+        _settingsPath(),
+        data: payload.toJson(),
+      );
+      final parsed = _parseSettingsResponse(response.data) ?? payload;
+      if (parsed.id != null && parsed.id!.trim().isNotEmpty) {
+        _cachedSettingId = parsed.id!.trim();
+      }
+      _syncLocalPreferences(parsed);
+      return parsed;
+    } on DioException catch (e) {
+      throw mapDioException(e);
+    }
+  }
+
+  @override
+  Future<void> updateNotificationSettings(
+    String settingId,
+    NotificationSettingsPayload payload,
+  ) async {
+    try {
+      final cleanId = settingId.trim();
+      _cachedSettingId = cleanId;
+      await _dio.put<dynamic>(
+        _settingsPath(id: cleanId),
+        data: payload.toJson(),
+      );
+      _syncLocalPreferences(payload);
+    } on DioException catch (e) {
+      throw mapDioException(e);
+    }
+  }
+
+  void _syncLocalPreferences(NotificationSettingsPayload data) {
+    _localPreferences[NotificationPreference.delayEnded] = data.delayEnded;
+    _localPreferences[NotificationPreference.dayBefore] = data.dayBefore;
+    _localPreferences[NotificationPreference.balanceEnough] =
+        data.balanceEnough;
+    _localPreferences[NotificationPreference.transactionSuccess] =
+        data.transactionSuccess;
+  }
+
+  NotificationSettingsPayload? _parseSettingsResponse(dynamic rawData) {
+    if (rawData == null) return null;
+
+    dynamic current = rawData;
+    for (var i = 0; i < 3; i++) {
+      if (current is List) {
+        if (current.isEmpty) return null;
+        current = current.first;
+        continue;
+      }
+      if (current is Map) {
+        final map = Map<String, dynamic>.from(current);
+        if (map['data'] != null &&
+            (map['data'] is Map || map['data'] is List)) {
+          current = map['data'];
+          continue;
+        }
+        if (map['setting'] is Map) {
+          current = map['setting'];
+          continue;
+        }
+        if (map['settings'] is Map || map['settings'] is List) {
+          current = map['settings'];
+          continue;
+        }
+        return _mapSettingsMap(map);
+      }
+      break;
+    }
+
+    return null;
+  }
+
+  NotificationSettingsPayload _mapSettingsMap(Map<String, dynamic> map) {
+    final id = _nullableString(_firstValue(map, ['id', 'setting_id']));
+
+    final delayEnded = _toBool(
+      _firstValue(map, [
+        'delay_expired',
+        'delayExpired',
+        'delay_ended',
+        'delayEnded',
+      ]),
+      fallback: _localPreferences[NotificationPreference.delayEnded] ?? false,
+    );
+
+    final dayBefore = _toBool(
+      _firstValue(map, [
+        'reminder_one_day_before',
+        'reminderOneDayBefore',
+        'day_before',
+        'dayBefore',
+      ]),
+      fallback: _localPreferences[NotificationPreference.dayBefore] ?? false,
+    );
+
+    final balanceEnough = _toBool(
+      _firstValue(map, [
+        'enough_balance',
+        'enoughBalance',
+        'balance_enough',
+        'balanceEnough',
+      ]),
+      fallback:
+          _localPreferences[NotificationPreference.balanceEnough] ?? false,
+    );
+
+    final transactionSuccess = _toBool(
+      _firstValue(map, ['transaction_success', 'transactionSuccess']),
+      fallback:
+          _localPreferences[NotificationPreference.transactionSuccess] ?? false,
+    );
+
+    return NotificationSettingsPayload(
+      id: id,
+      delayEnded: delayEnded,
+      dayBefore: dayBefore,
+      balanceEnough: balanceEnough,
+      transactionSuccess: transactionSuccess,
+    );
+  }
+
+  bool _toBool(Object? raw, {required bool fallback}) {
+    if (raw == null) return fallback;
+    if (raw is bool) return raw;
+    if (raw is num) return raw != 0;
+    final text = raw.toString().trim().toLowerCase();
+    if (text == 'true' || text == '1' || text == 'yes') return true;
+    if (text == 'false' || text == '0' || text == 'no') return false;
+    return fallback;
   }
 
   @override
@@ -156,17 +344,14 @@ class ProfileRemoteDataSourceImpl implements ProfileRemoteDataSource {
   @override
   Future<UserProfile> deleteAvatar() async {
     try {
-      final response = await _dio.delete<dynamic>('/users/avatar');
+      final response = await _dio.delete<dynamic>(ApiEndpoint.userAvatar);
       return _mapUserResponse(response.data);
     } on DioException catch (e) {
       throw mapDioException(e);
     }
   }
 
-  UserProfile _mapUserResponse(
-    dynamic responseData, {
-    String fallbackId = '',
-  }) {
+  UserProfile _mapUserResponse(dynamic responseData, {String fallbackId = ''}) {
     final user = _extractUserMap(responseData);
 
     final joinedValue = _firstValue(user, [
@@ -208,22 +393,57 @@ class ProfileRemoteDataSourceImpl implements ProfileRemoteDataSource {
     final raw = rawValue?.toString().trim();
     if (raw == null || raw.isEmpty) return null;
 
-    final normalized = raw.replaceAll(r'\/', '/');
+    var normalized = raw.replaceAll(r'\/', '/');
 
-    if (normalized.startsWith('http://') || normalized.startsWith('https://')) {
-      return normalized;
+    // Jika ada URL eksternal yang terselip setelah '/storage/' atau '/storage/https:/'
+    final embeddedHttpIndex = normalized.indexOf('http://');
+    final embeddedHttpsIndex = normalized.indexOf('https://');
+    final embeddedIndex =
+        [
+          if (embeddedHttpIndex >= 0) embeddedHttpIndex,
+          if (embeddedHttpsIndex >= 0) embeddedHttpsIndex,
+        ].fold<int?>(
+          null,
+          (minVal, idx) => minVal == null || idx < minVal ? idx : minVal,
+        );
+
+    if (embeddedIndex != null && embeddedIndex > 0) {
+      normalized = normalized.substring(embeddedIndex);
     }
+
+    // Perbaiki skema yang terpotong slash-nya (mis. "https:/lh3.googleusercontent.com/...")
+    normalized = normalized.replaceFirstMapped(
+      RegExp(r'^(https?):/([^/])'),
+      (m) => '${m[1]}://${m[2]}',
+    );
 
     final baseUri = Uri.tryParse(_dio.options.baseUrl);
     final origin =
         (baseUri != null && baseUri.hasScheme && baseUri.host.isNotEmpty)
-            ? '${baseUri.scheme}://${baseUri.host}${baseUri.hasPort ? ':${baseUri.port}' : ''}'
-            : '';
+        ? '${baseUri.scheme}://${baseUri.host}${baseUri.hasPort ? ':${baseUri.port}' : ''}'
+        : '';
+
+    if (normalized.startsWith('http://') || normalized.startsWith('https://')) {
+      final uri = Uri.tryParse(normalized);
+      if (uri != null &&
+          origin.isNotEmpty &&
+          uri.host == Uri.tryParse(origin)?.host &&
+          uri.path.startsWith('/storage/')) {
+        return '$origin${uri.path}';
+      }
+      return normalized;
+    }
 
     if (origin.isEmpty) return normalized;
 
-    final cleanPath =
-        normalized.startsWith('/') ? normalized : '/storage/$normalized';
+    final cleanPath = normalized.startsWith('/')
+        ? (normalized.startsWith('/storage/')
+              ? normalized
+              : '/storage$normalized')
+        : (normalized.startsWith('storage/')
+              ? '/$normalized'
+              : '/storage/$normalized');
+
     return '$origin$cleanPath';
   }
 

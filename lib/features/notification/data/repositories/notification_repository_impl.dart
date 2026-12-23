@@ -38,4 +38,15 @@ class NotificationRepositoryImpl implements NotificationRepository {
       return unit;
     });
   }
+
+  @override
+  Future<Either<Failure, Unit>> registerDeviceToken({
+    required String token,
+    required String platform,
+  }) {
+    return guardCall(() async {
+      await remote.registerDeviceToken(token: token, platform: platform);
+      return unit;
+    });
+  }
 }

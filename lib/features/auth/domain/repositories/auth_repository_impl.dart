@@ -18,14 +18,10 @@ class AuthRepositoryImpl implements AuthRepository {
   final AuthLocalDataSource local;
   final DioClient dioClient;
 
-  Future<void> _saveSession(String token, bool remember) async {
-    dioClient.setToken(token);
-
-    if (remember) {
-      await local.saveToken(token);
-    } else {
-      await local.clearToken();
-    }
+  Future<void> _saveSession(String token) async {
+    final cleanToken = token.trim();
+    dioClient.setToken(cleanToken);
+    await local.saveToken(cleanToken);
   }
 
   @override
@@ -35,8 +31,8 @@ class AuthRepositoryImpl implements AuthRepository {
     required bool remember,
   }) {
     return guardCall(() async {
-      final response = await remote.login(email, password, remember: remember);
-      await _saveSession(response.accessToken, remember);
+      final response = await remote.login(email, password, remember: true);
+      await _saveSession(response.accessToken);
       return unit;
     });
   }
@@ -47,8 +43,8 @@ class AuthRepositoryImpl implements AuthRepository {
     required bool remember,
   }) {
     return guardCall(() async {
-      final response = await remote.loginGoogle(idToken, remember: remember);
-      await _saveSession(response.accessToken, remember);
+      final response = await remote.loginGoogle(idToken, remember: true);
+      await _saveSession(response.accessToken);
       return unit;
     });
   }
@@ -115,7 +111,7 @@ class AuthRepositoryImpl implements AuthRepository {
     try {
       await remote.logout();
     } catch (_) {
-      // Hapus sesi lokal walaupun request logout gagal.
+      // Tetap hapus sesi lokal meskipun endpoint logout gagal.
     }
 
     await local.clearToken();
