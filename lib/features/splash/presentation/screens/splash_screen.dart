@@ -85,6 +85,8 @@ class _SplashScreenState extends State<SplashScreen>
     _ctrl = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 4600),
+      // Tetap berdurasi penuh walaupun animasi sistem HP dimatikan.
+      animationBehavior: AnimationBehavior.preserve,
     );
 
     // Interval saling tumpang tindih supaya gerakan mengalir
@@ -100,6 +102,7 @@ class _SplashScreenState extends State<SplashScreen>
       if (s == AnimationStatus.completed) {
         await Future.delayed(const Duration(milliseconds: 400));
         if (!mounted) return;
+        debugPrint('🎬 [Splash] animasi selesai');
 
         final prefs = Get.find<SharedPreferences>();
 
@@ -139,11 +142,18 @@ class _SplashScreenState extends State<SplashScreen>
       );
     } catch (_) {}
     if (!mounted) return;
+
+    // Mulai setelah frame pertama tampil supaya awal animasi tidak terlewat.
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted) return;
+    debugPrint('🎬 [Splash] animasi mulai');
     _ctrl.forward();
   }
 
   @override
   void dispose() {
+    // Kurang dari 1.0 berarti ada kode lain yang memindahkan halaman.
+    debugPrint('🎬 [Splash] ditutup, progres: ${_ctrl.value.toStringAsFixed(2)}');
     _ctrl.dispose();
     super.dispose();
   }
