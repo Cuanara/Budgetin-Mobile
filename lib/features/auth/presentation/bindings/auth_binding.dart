@@ -1,3 +1,4 @@
+import 'package:budgetin_mobile/features/notification/presentation/controllers/notification_controller.dart';
 import 'package:get/get.dart';
 
 import '../../data/datasources/google_auth_service.dart';
@@ -36,6 +37,11 @@ class AuthBinding extends Bindings {
         forgotPasswordUseCase: Get.find<ForgotPasswordUseCase>(),
         resetPasswordUseCase: Get.find<ResetPasswordUseCase>(),
         googleAuth: Get.find<GoogleAuthService>(),
+        onAuthenticated: () async {
+          if (Get.isRegistered<NotificationController>()) {
+            await Get.find<NotificationController>().syncDeviceToken();
+          }
+        },
       ),
     );
 

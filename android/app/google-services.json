@@ -22,6 +22,14 @@
           }
         },
         {
+          "client_id": "272999676174-eb5nn2hlks07hms7g14so7lvh7n3pad0.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.budgetin_mobile",
+            "certificate_hash": "6e924ba4a14d83a0bce70eaeaebf0ec3c0ea7313"
+          }
+        },
+        {
           "client_id": "272999676174-hibjk8q0librc8gbrto1c5g1nl1ia1ls.apps.googleusercontent.com",
           "client_type": 3
         }

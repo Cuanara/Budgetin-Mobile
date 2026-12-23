@@ -14,6 +14,15 @@ class ApiEndpoint {
   static const String changePassword = '/change-password';
   static const String tokenDevice = '/users/token-device';
 
+  // User Profile
+  static const String userAvatar = '/users/avatar';
+
+  // Settings
+  static const String settings = '/api/settings';
+
+  static String settingById(String id) =>
+      '$settings/${Uri.encodeComponent(id)}';
+
   // Transaction
   static const String transactions = '/transactions';
 
@@ -66,4 +75,5 @@ class ApiEndpoint {
 
   static String markNotificationRead(String id) =>
       '${notificationById(id)}/read';
+      
 }

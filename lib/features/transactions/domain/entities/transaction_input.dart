@@ -2,10 +2,15 @@ enum TransactionKind { income, expense }
 
 /// Opsi dropdown: id (UUID dari backend) + nama yang ditampilkan.
 class FormOption {
-  const FormOption({required this.id, required this.name});
+  const FormOption({
+    required this.id,
+    required this.name,
+    this.isWishlist = false,
+  });
 
   final String id;
   final String name;
+  final bool isWishlist;
 }
 
 class TransactionInput {

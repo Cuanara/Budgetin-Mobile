@@ -16,6 +16,10 @@ const _savingsWalletOptionId = 'wallet-option-tabungan';
 const _budgetWalletNames = ['main wallet', 'budget bulanan'];
 const _savingsWalletNames = ['wishlist', 'tabungan', 'main tabungan'];
 
+/// Pilihan "Wishlist" sementara, dipakai selama user belum punya wishlist.
+const _emptyWishlistOptionId = 'savings-option-wishlist-kosong';
+const _noWishlistMessage = 'Anda belum membuat wishlist';
+
 class _WalletChoice {
   const _WalletChoice({
     required this.optionId,
@@ -130,6 +134,7 @@ class _TransactionFormDialogState extends State<TransactionFormDialog> {
   String? _savingsGoalId;
   String? _budgetExpenseCategoryId;
   DateTime? _date;
+  bool _showNoWishlist = false;
 
   bool get _isIncome => _kind == TransactionKind.income;
 
@@ -192,8 +197,36 @@ class _TransactionFormDialogState extends State<TransactionFormDialog> {
     return null;
   }
 
+  /// Tabungan "Wishlist" dari API. Null jika user belum punya wishlist.
+  FormOption? get _wishlistGoal {
+    for (final goal in widget.savingsGoals) {
+      if (goal.name.trim().toLowerCase() == 'wishlist') return goal;
+    }
+
+    return null;
+  }
+
+  /// Pemasukan: "Wishlist" selalu ada dan berada paling atas.
+  /// Pengeluaran: "Wishlist" disembunyikan karena ditolak server (422).
+  List<_SelectOption> get _savingsSelectOptions {
+    final wishlist = _wishlistGoal;
+
+    return [
+      if (_isIncome)
+        _SelectOption(
+          id: wishlist?.id ?? _emptyWishlistOptionId,
+          name: 'Wishlist',
+        ),
+      ..._toSelectOptions([
+        for (final goal in widget.savingsGoals)
+          if (goal.id != wishlist?.id) goal,
+      ]),
+    ];
+  }
+
   String? get _defaultSavingsGoalId {
-    return widget.savingsGoals.isEmpty ? null : widget.savingsGoals.first.id;
+    final options = _savingsSelectOptions;
+    return options.isEmpty ? null : options.first.id;
   }
 
   /// Langsung memilih kategori pertama Budget seperti pada Tabungan.
@@ -257,6 +290,7 @@ class _TransactionFormDialogState extends State<TransactionFormDialog> {
 
     setState(() {
       _kind = kind;
+      _showNoWishlist = false;
       _walletOptionId = _defaultWalletOptionId;
 
       _savingsGoalId = _showSavings ? _defaultSavingsGoalId : null;
@@ -276,6 +310,7 @@ class _TransactionFormDialogState extends State<TransactionFormDialog> {
 
     setState(() {
       _walletOptionId = value;
+      _showNoWishlist = false;
 
       _savingsGoalId = _showSavings ? _defaultSavingsGoalId : null;
 
@@ -335,6 +370,11 @@ class _TransactionFormDialogState extends State<TransactionFormDialog> {
     String? savingsGoalId;
 
     if (_showSavings) {
+      if (_savingsGoalId == _emptyWishlistOptionId) {
+        setState(() => _showNoWishlist = true);
+        return;
+      }
+
       final goal = _optionOf(widget.savingsGoals, _savingsGoalId);
 
       if (goal == null || goal.id.trim().isEmpty) return;
@@ -582,12 +622,31 @@ class _TransactionFormDialogState extends State<TransactionFormDialog> {
             child: _TransactionSelect(
               key: ValueKey('savings-goal-$_kind-$_savingsGoalId'),
               value: _savingsGoalId,
-              items: _toSelectOptions(widget.savingsGoals),
+              items: _savingsSelectOptions,
               onChanged: (value) {
-                setState(() => _savingsGoalId = value);
+                setState(() {
+                  _savingsGoalId = value;
+                  _showNoWishlist = value == _emptyWishlistOptionId;
+                });
               },
             ),
           ),
+          if (!_isIncome && _savingsSelectOptions.isEmpty)
+            const Padding(
+              padding: EdgeInsets.only(top: 5, left: 12),
+              child: Text(
+                'Belum ada target tabungan selain Wishlist',
+                style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
+              ),
+            ),
+          if (_showNoWishlist)
+            const Padding(
+              padding: EdgeInsets.only(top: 5, left: 12),
+              child: Text(
+                _noWishlistMessage,
+                style: TextStyle(fontSize: 11, color: AppColors.expense),
+              ),
+            ),
         ] else if (_showBudgetExpenseCategory) ...[
           const SizedBox(height: 12),
           _Field(

@@ -3,6 +3,7 @@ import '../../../../core/constants/app_constants.dart';
 
 abstract class AuthLocalDataSource {
   Future<void> saveToken(String token);
+  Future<String?> getToken();
   Future<void> clearToken();
 }
 
@@ -14,6 +15,13 @@ class AuthLocalDataSourceImpl implements AuthLocalDataSource {
   @override
   Future<void> saveToken(String token) async {
     await prefs.setString(AppConstants.tokenKey, token);
+  }
+
+  @override
+  Future<String?> getToken() async {
+    final token = prefs.getString(AppConstants.tokenKey)?.trim();
+    if (token == null || token.isEmpty) return null;
+    return token;
   }
 
   @override

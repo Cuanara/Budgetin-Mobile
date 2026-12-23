@@ -120,11 +120,20 @@ class DashboardScreen extends GetView<DashboardController> {
   }
 
   /// Sisa hari sampai hari terakhir bulan ini.
-  String _daysToNextMonth() {
+  int _daysLeft() {
     final now = DateTime.now();
     final lastDay = DateTime(now.year, now.month + 1, 0).day;
 
-    return '-${lastDay - now.day} hari';
+    return lastDay - now.day;
+  }
+
+  /// Saldo dibagi sisa hari. Di hari terakhir, seluruh saldo untuk hari itu.
+  String _dailySpendingNote(int balance) {
+    final days = _daysLeft() > 0 ? _daysLeft() : 1;
+    final daily = balance > 0 ? balance ~/ days : 0;
+
+    return 'Dengan perkiraan pengeluaran harian :\n'
+        '${Formatter.rupiah(daily, dot: true)}';
   }
 
   @override
@@ -202,9 +211,9 @@ class DashboardScreen extends GetView<DashboardController> {
                       StatCard(
                         title: 'Saldo saat ini',
                         amount: Formatter.rupiah(s.balance, dot: true),
-                        badge: _daysToNextMonth(),
+                        badge: '-${_daysLeft()} hari',
                         badgeNegative: true,
-                        note: s.balanceNote,
+                        note: _dailySpendingNote(s.balance),
                       ),
                       const VGap(12),
                       StatCard(

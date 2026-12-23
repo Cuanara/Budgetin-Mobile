@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:budgetin_mobile/core/theme/app_colors.dart';
+import 'package:budgetin_mobile/features/profile/domain/repositories/profile_repository.dart';
 import 'package:budgetin_mobile/features/profile/domain/usecases/change_password_usecase.dart';
 import 'package:dartz/dartz.dart' show Either;
 import 'package:flutter/material.dart';
@@ -47,11 +48,67 @@ class PatchUserProfileParams {
   final String? avatarFilePath;
 }
 
+class NotificationSettingsPayload {
+  const NotificationSettingsPayload({
+    this.id,
+    required this.delayEnded,
+    required this.dayBefore,
+    required this.balanceEnough,
+    required this.transactionSuccess,
+  });
+
+  final String? id;
+  final bool delayEnded;
+  final bool dayBefore;
+  final bool balanceEnough;
+  final bool transactionSuccess;
+
+  factory NotificationSettingsPayload.fromUserProfile(
+    UserProfile profile, {
+    String? id,
+  }) {
+    return NotificationSettingsPayload(
+      id: id,
+      delayEnded: profile.isEnabled(NotificationPreference.delayEnded),
+      dayBefore: profile.isEnabled(NotificationPreference.dayBefore),
+      balanceEnough: profile.isEnabled(NotificationPreference.balanceEnough),
+      transactionSuccess: profile.isEnabled(
+        NotificationPreference.transactionSuccess,
+      ),
+    );
+  }
+
+  NotificationSettingsPayload copyWith({
+    String? id,
+    bool? delayEnded,
+    bool? dayBefore,
+    bool? balanceEnough,
+    bool? transactionSuccess,
+  }) {
+    return NotificationSettingsPayload(
+      id: id ?? this.id,
+      delayEnded: delayEnded ?? this.delayEnded,
+      dayBefore: dayBefore ?? this.dayBefore,
+      balanceEnough: balanceEnough ?? this.balanceEnough,
+      transactionSuccess: transactionSuccess ?? this.transactionSuccess,
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'settings': {
+        'notifications': {'wishlist_delay_ended': delayEnded},
+      },
+    };
+  }
+}
+
 class ProfileController extends GetxController {
   ProfileController(
     this._getProfile,
     this._updatePreference,
     this._changePassword, {
+    this._repository,
     this.onPutProfile,
     this.onPatchProfile,
     this.onDeleteAvatar,
@@ -60,17 +117,19 @@ class ProfileController extends GetxController {
   final GetProfileUseCase _getProfile;
   final UpdateNotificationPreferenceUseCase _updatePreference;
   final ChangePasswordUseCase _changePassword;
+  final ProfileRepository? _repository;
 
   final Future<Either<Failure, UserProfile>> Function(UpdateUserProfileParams)?
-      onPutProfile;
+  onPutProfile;
 
   final Future<Either<Failure, UserProfile>> Function(PatchUserProfileParams)?
-      onPatchProfile;
+  onPatchProfile;
 
   final Future<Either<Failure, UserProfile>> Function()? onDeleteAvatar;
 
   final isChangingPassword = false.obs;
   final isSavingProfile = false.obs;
+  final isSyncingSettings = false.obs;
   final profile = Rxn<UserProfile>();
   final isLoading = true.obs;
   final errorMessage = RxnString();
@@ -79,6 +138,10 @@ class ProfileController extends GetxController {
   final isUploadingPhoto = false.obs;
 
   String? _remotePhotoUrl;
+  String? _settingsId;
+
+  ProfileRepository get _settingsRepo =>
+      _repository ?? _updatePreference.repository;
 
   String _userIdentity(UserProfile user) {
     final id = user.id.trim();
@@ -139,10 +202,85 @@ class ProfileController extends GetxController {
     } catch (_) {}
   }
 
+  UserProfile _applySettingsToProfile(
+    UserProfile baseProfile,
+    NotificationSettingsPayload settings,
+  ) {
+    return baseProfile
+        .copyWithPreference(
+          NotificationPreference.delayEnded,
+          settings.delayEnded,
+        )
+        .copyWithPreference(
+          NotificationPreference.dayBefore,
+          settings.dayBefore,
+        )
+        .copyWithPreference(
+          NotificationPreference.balanceEnough,
+          settings.balanceEnough,
+        )
+        .copyWithPreference(
+          NotificationPreference.transactionSuccess,
+          settings.transactionSuccess,
+        );
+  }
+
+  NotificationSettingsPayload _payloadWithChange(
+    UserProfile sourceProfile,
+    NotificationPreference preference,
+    bool value,
+  ) {
+    final base = NotificationSettingsPayload.fromUserProfile(
+      sourceProfile,
+      id: _settingsId,
+    );
+
+    switch (preference) {
+      case NotificationPreference.delayEnded:
+        return base.copyWith(delayEnded: value);
+      case NotificationPreference.dayBefore:
+        return base.copyWith(dayBefore: value);
+      case NotificationPreference.balanceEnough:
+        return base.copyWith(balanceEnough: value);
+      case NotificationPreference.transactionSuccess:
+        return base.copyWith(transactionSuccess: value);
+    }
+  }
+
   @override
   void onInit() {
     super.onInit();
     load();
+  }
+
+  Future<void> fetchNotificationSettings() async {
+    final current = profile.value;
+    if (current == null) return;
+
+    isSyncingSettings.value = true;
+    try {
+      final res = await _settingsRepo.getNotificationSettings();
+      res.fold(
+        (failure) {
+          debugPrint(
+            '⚠️ [Settings] gagal GET /api/settings: ${failure.message}',
+          );
+        },
+        (remoteSettings) {
+          if (remoteSettings == null) return;
+          final parsed = remoteSettings as NotificationSettingsPayload;
+          if (parsed.id != null && parsed.id!.trim().isNotEmpty) {
+            _settingsId = parsed.id!.trim();
+          }
+          profile.value = _applySettingsToProfile(
+            profile.value ?? current,
+            parsed,
+          );
+        },
+      );
+    } finally {
+      isSyncingSettings.value = false;
+    }
   }
 
   Future<void> load() async {
@@ -171,12 +309,17 @@ class ProfileController extends GetxController {
         preferences,
       );
 
+      final serverName = loadedProfile!.name.trim();
+      final serverPhoto = loadedProfile!.photoUrl?.trim();
+
       profile.value = loadedProfile!.copyWith(
-        name: savedName != null && savedName.isNotEmpty
-            ? savedName
-            : loadedProfile!.name,
-        photoUrl: savedAvatarPath ?? loadedProfile!.photoUrl,
+        name: serverName.isNotEmpty ? serverName : savedName,
+        photoUrl: serverPhoto != null && serverPhoto.isNotEmpty
+            ? serverPhoto
+            : savedAvatarPath,
       );
+
+      await fetchNotificationSettings();
     } catch (e) {
       errorMessage.value = 'Gagal memuat profil.';
       debugPrint('❌ [Profile] gagal memuat profil: $e');
@@ -192,24 +335,53 @@ class ProfileController extends GetxController {
     final current = profile.value;
     if (current == null) return;
 
-    profile.value = current.copyWithPreference(preference, value);
+    final previousValue = current.isEnabled(preference);
+    final updatedProfile = current.copyWithPreference(preference, value);
+    profile.value = updatedProfile;
 
-    final result = await _updatePreference(
-      PreferenceChange(preference, value),
-    );
+    final payload = _payloadWithChange(updatedProfile, preference, value);
+    isSyncingSettings.value = true;
 
-    result.fold(
-      (failure) {
-        profile.value = profile.value?.copyWithPreference(preference, !value);
+    try {
+      String? errorMsg;
+
+      if (_settingsId != null && _settingsId!.trim().isNotEmpty) {
+        final putRes = await _settingsRepo.updateNotificationSettings(
+          _settingsId!.trim(),
+          payload,
+        );
+        putRes.fold((failure) => errorMsg = failure.message, (_) {});
+      } else {
+        final Either<Failure, NotificationSettingsPayload> postRes =
+            await _settingsRepo.createNotificationSettings(payload);
+        postRes.fold((failure) => errorMsg = failure.message, (rawCreated) {
+          final created = rawCreated as NotificationSettingsPayload;
+          final id = created.id?.trim();
+          if (id != null && id.isNotEmpty) {
+            _settingsId = id;
+          }
+          profile.value = _applySettingsToProfile(
+            profile.value ?? updatedProfile,
+            created,
+          );
+        });
+      }
+
+      if (errorMsg != null) {
+        profile.value = profile.value?.copyWithPreference(
+          preference,
+          previousValue,
+        );
         Get.snackbar(
           'Gagal menyimpan',
-          failure.message,
+          errorMsg!,
           snackPosition: SnackPosition.BOTTOM,
           margin: const EdgeInsets.all(16),
         );
-      },
-      (_) {},
-    );
+      }
+    } finally {
+      isSyncingSettings.value = false;
+    }
   }
 
   /// Memperbarui profil penuh (`PUT /api/users/{id}`).
@@ -340,9 +512,8 @@ class ProfileController extends GetxController {
           'avatar_${_safeFileIdentity(current)}_'
           '${DateTime.now().millisecondsSinceEpoch}$extension';
 
-      final savedFile = await File(croppedFile.path).copy(
-        '${avatarDirectory.path}${Platform.pathSeparator}$fileName',
-      );
+      final savedFile = await File(croppedFile.path)
+          .copy('${avatarDirectory.path}${Platform.pathSeparator}$fileName');
 
       if (onPatchProfile != null && current.id.trim().isNotEmpty) {
         final patchResult = await onPatchProfile!(
@@ -470,17 +641,11 @@ class ProfileController extends GetxController {
     try {
       if (onPatchProfile != null && current.id.trim().isNotEmpty) {
         final patchResult = await onPatchProfile!(
-          PatchUserProfileParams(
-            userId: current.id.trim(),
-            name: trimmed,
-          ),
+          PatchUserProfileParams(userId: current.id.trim(), name: trimmed),
         );
 
         String? patchError;
-        patchResult.fold(
-          (failure) => patchError = failure.message,
-          (_) {},
-        );
+        patchResult.fold((failure) => patchError = failure.message, (_) {});
 
         if (patchError != null) {
           AppToast.error(patchError!);

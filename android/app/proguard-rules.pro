@@ -1,0 +1,2 @@
+-keep class com.google.android.gms.** { *; }
+-keep class io.flutter.plugins.firebase.** { *; }

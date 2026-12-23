@@ -10,6 +10,14 @@ import '../../domain/entities/transaction_form_options.dart';
 import '../../domain/entities/transaction_input.dart';
 import '../models/recent_transaction_model.dart';
 
+bool _parseWishlistFlag(dynamic value) {
+  if (value is bool) return value;
+  if (value is num) return value != 0;
+
+  final text = value?.toString().trim().toLowerCase();
+  return text == 'true' || text == '1';
+}
+
 abstract class TransactionRemoteDataSource {
   Future<List<RecentTransactionModel>> getRecent({int limit = 3});
 
@@ -67,6 +75,9 @@ class TransactionRemoteDataSourceImpl implements TransactionRemoteDataSource {
       );
 
       final firstRows = _extractRows(firstResponse.data);
+      if (firstRows.isNotEmpty) {
+        debugPrint('🧾 [Transaction] data mentah: ${firstRows.first}');
+      }
 
       final allModels = <RecentTransactionModel>[
         for (final row in firstRows)
@@ -143,6 +154,7 @@ class TransactionRemoteDataSourceImpl implements TransactionRemoteDataSource {
       );
       final goals = _toOptions(
         _extractRows(responses[2].data, label: 'tabungan'),
+        includeWishlistFlag: true,
       );
 
       debugPrint(
@@ -184,6 +196,15 @@ class TransactionRemoteDataSourceImpl implements TransactionRemoteDataSource {
       if (nestedCategory != null) {
         map['category'] = nestedCategory;
       }
+    }
+
+    // Judul bisa dikirim server dengan nama field lain.
+    final text = [map['description'], map['title'], map['notes'], map['note']]
+        .map((value) => value?.toString().trim() ?? '')
+        .firstWhere((value) => value.isNotEmpty, orElse: () => '');
+
+    if (text.isNotEmpty) {
+      map['description'] = text;
     }
 
     return map;
@@ -247,13 +268,18 @@ class TransactionRemoteDataSourceImpl implements TransactionRemoteDataSource {
     };
   }
 
-  List<FormOption> _toOptions(List<dynamic> rows) {
+  List<FormOption> _toOptions(
+    List<dynamic> rows, {
+    bool includeWishlistFlag = false,
+  }) {
     return [
       for (final row in rows)
         if (row is Map && row['id'] != null)
           FormOption(
             id: row['id'].toString(),
             name: row['name']?.toString() ?? '-',
+            isWishlist:
+                includeWishlistFlag && _parseWishlistFlag(row['is_wishlist']),
           ),
     ];
   }
