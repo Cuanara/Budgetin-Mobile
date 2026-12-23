@@ -11,6 +11,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../../core/constants/app_constants.dart';
 import '../../../../core/errors/failure.dart';
 import '../../../../core/usecase/usecase.dart';
 import '../../../../shared/widgets/app_toast.dart';
@@ -225,6 +226,33 @@ class ProfileController extends GetxController {
         );
   }
 
+  String _toggleKey(UserProfile user, NotificationPreference preference) =>
+      'budgetin.toggle.${_userIdentity(user)}.${preference.name}';
+
+  Future<void> _saveToggle(
+    UserProfile user,
+    NotificationPreference preference,
+    bool value,
+  ) async {
+    final storage = await SharedPreferences.getInstance();
+    await storage.setBool(_toggleKey(user, preference), value);
+  }
+
+  /// Pilihan yang disimpan di HP menang atas data server.
+  Future<void> _applySavedToggles() async {
+    final storage = await SharedPreferences.getInstance();
+    var result = profile.value;
+    if (result == null) return;
+
+    for (final preference in NotificationPreference.values) {
+      final saved = storage.getBool(_toggleKey(result!, preference));
+      if (saved != null) {
+        result = result.copyWithPreference(preference, saved);
+      }
+    }
+    profile.value = result;
+  }
+
   NotificationSettingsPayload _payloadWithChange(
     UserProfile sourceProfile,
     NotificationPreference preference,
@@ -283,7 +311,20 @@ class ProfileController extends GetxController {
     }
   }
 
+  /// Data akun hanya boleh diminta kalau token login tersimpan.
+  bool get _isLoggedIn {
+    final token = Get.find<SharedPreferences>().getString(AppConstants.tokenKey);
+    return token != null && token.trim().isNotEmpty;
+  }
+
   Future<void> load() async {
+    // Belum login: jangan panggil server (401 akan melempar user ke Login).
+    if (!_isLoggedIn) {
+      profile.value = null;
+      isLoading.value = false;
+      return;
+    }
+
     isLoading.value = true;
     errorMessage.value = null;
 
@@ -319,7 +360,9 @@ class ProfileController extends GetxController {
             : savedAvatarPath,
       );
 
+      await _applySavedToggles();
       await fetchNotificationSettings();
+      await _applySavedToggles();
     } catch (e) {
       errorMessage.value = 'Gagal memuat profil.';
       debugPrint('❌ [Profile] gagal memuat profil: $e');
@@ -338,6 +381,7 @@ class ProfileController extends GetxController {
     final previousValue = current.isEnabled(preference);
     final updatedProfile = current.copyWithPreference(preference, value);
     profile.value = updatedProfile;
+    await _saveToggle(current, preference, value);
 
     final payload = _payloadWithChange(updatedProfile, preference, value);
     isSyncingSettings.value = true;
@@ -367,17 +411,16 @@ class ProfileController extends GetxController {
         });
       }
 
+      // Balasan server bisa berisi nilai lama.
+      await _applySavedToggles();
+
       if (errorMsg != null) {
         profile.value = profile.value?.copyWithPreference(
           preference,
           previousValue,
         );
-        Get.snackbar(
-          'Gagal menyimpan',
-          errorMsg!,
-          snackPosition: SnackPosition.BOTTOM,
-          margin: const EdgeInsets.all(16),
-        );
+        await _saveToggle(current, preference, previousValue);
+        AppToast.error(errorMsg!);
       }
     } finally {
       isSyncingSettings.value = false;

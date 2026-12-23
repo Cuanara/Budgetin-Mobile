@@ -10,10 +10,10 @@ import '../models/auth_response_model.dart';
 
 abstract class AuthRemoteDataSource {
   Future<AuthResponseModel> login(
-  String email,
-  String password, {
-  required bool remember,
-});
+    String email,
+    String password, {
+    required bool remember,
+  });
 
   Future<AuthResponseModel> loginGoogle(String idToken, {bool remember = true});
 
@@ -32,6 +32,8 @@ abstract class AuthRemoteDataSource {
     required String passwordConfirmation,
   });
 
+  Future<AuthResponseModel> refreshToken();
+
   Future<void> logout();
 }
 
@@ -41,26 +43,26 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
   final Dio dio;
 
   @override
-Future<AuthResponseModel> login(
-  String email,
-  String password, {
-  required bool remember,
-}) async {
-  try {
-    final response = await dio.post(
-      ApiEndpoint.login,  
-      data: {
-        'email': email,
-        'password': password,
-        'remember': remember,
-      },
-    );
+  Future<AuthResponseModel> login(
+    String email,
+    String password, {
+    required bool remember,
+  }) async {
+    try {
+      final response = await dio.post(
+        ApiEndpoint.login,
+        data: {
+          'email': email,
+          'password': password,
+          'remember': remember,
+        },
+      );
 
-    return _parse(response.data);
-  } on DioException catch (e) {
-    throw mapDioException(e);
+      return _parse(response.data);
+    } on DioException catch (e) {
+      throw mapDioException(e);
+    }
   }
-}
 
   @override
   Future<AuthResponseModel> loginGoogle(
@@ -146,6 +148,25 @@ Future<AuthResponseModel> login(
   }
 
   @override
+  Future<AuthResponseModel> refreshToken() async {
+    try {
+      // baseUrl sudah https://api.budgetin.app/api, jadi '/refresh' -> /api/refresh
+      final response = await dio.post(
+        '/refresh',
+        options: Options(
+          headers: {
+            'X-Client-Platform': 'mobile',
+          },
+        ),
+      );
+
+      return _parse(response.data);
+    } on DioException catch (e) {
+      throw mapDioException(e);
+    }
+  }
+
+  @override
   Future<void> logout() async {
     try {
       await dio.post(ApiEndpoint.logout);
@@ -154,39 +175,26 @@ Future<AuthResponseModel> login(
     }
   }
 
-  dynamic _decodeJsonString(dynamic value) {
-    if (value is String) {
-      try {
-        return jsonDecode(value);
-      } on FormatException {
-        return value;
-      }
-    }
-    return value;
-  }
-
   AuthResponseModel _parse(dynamic response) {
-    debugPrint('RAW LOGIN (${response.runtimeType}): $response');
+    debugPrint('RAW AUTH (${response.runtimeType}): $response');
     dynamic value = response;
 
     if (value is String) {
       final text = value.trim();
 
       if (text.isEmpty) {
-        throw FormatException('Body login kosong.');
+        throw const FormatException('Body auth kosong.');
       }
 
       try {
         value = jsonDecode(text);
       } on FormatException {
-        throw FormatException(
-          'Body login bukan JSON valid; server mungkin mengirim teks atau HTML.',
+        throw const FormatException(
+          'Body auth bukan JSON valid; server mungkin mengirim teks atau HTML.',
         );
       }
     }
 
-    // Decode lagi hanya jika JSON yang sudah di-decode ternyata masih
-    // berupa String berisi JSON object/array.
     if (value is String) {
       final inner = value.trim();
 
@@ -194,8 +202,8 @@ Future<AuthResponseModel> login(
         try {
           value = jsonDecode(inner);
         } on FormatException {
-          throw FormatException(
-            'Body login berisi JSON ter-encode ganda yang formatnya tidak valid.',
+          throw const FormatException(
+            'Body auth berisi JSON ter-encode ganda yang formatnya tidak valid.',
           );
         }
       }
@@ -209,7 +217,7 @@ Future<AuthResponseModel> login(
     }
 
     throw FormatException(
-      'Respons login bertipe ${value.runtimeType}, bukan objek JSON '
+      'Respons auth bertipe ${value.runtimeType}, bukan objek JSON '
       'yang dibutuhkan AuthResponseModel.',
     );
   }

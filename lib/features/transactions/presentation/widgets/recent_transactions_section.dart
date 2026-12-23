@@ -19,6 +19,31 @@ class RecentTransactionsSection extends StatelessWidget {
   final VoidCallback? onRetry;
   final VoidCallback? onSeeAll;
 
+  List<RecentTransaction> _sortedLatestFirst() {
+    final indexed = [
+      for (var i = 0; i < items.length; i++) (index: i, item: items[i]),
+    ];
+
+    indexed.sort((a, b) {
+      final dateA = a.item.date;
+      final dateB = b.item.date;
+
+      if (dateA != null && dateB != null) {
+        final byDate = dateB.compareTo(dateA);
+        if (byDate != 0) return byDate;
+      } else if (dateA == null && dateB != null) {
+        return 1;
+      } else if (dateA != null && dateB == null) {
+        return -1;
+      }
+
+      // Jika tanggal sama atau null, item di indeks lebih besar dianggap lebih baru.
+      return b.index.compareTo(a.index);
+    });
+
+    return [for (final entry in indexed) entry.item];
+  }
+
   @override
   Widget build(BuildContext context) {
     return Column(
@@ -98,11 +123,13 @@ class RecentTransactionsSection extends StatelessWidget {
       );
     }
 
+    final sortedItems = _sortedLatestFirst();
+
     return Column(
       children: [
-        for (var i = 0; i < items.length; i++) ...[
+        for (var i = 0; i < sortedItems.length; i++) ...[
           if (i > 0) const SizedBox(height: 12),
-          _TransactionTile(item: items[i]),
+          _TransactionTile(item: sortedItems[i]),
         ],
       ],
     );
@@ -119,7 +146,7 @@ class _TransactionTile extends StatelessWidget {
     final isIncome = item.type == TransactionType.income;
     final initial = item.title.isEmpty ? '?' : item.title[0].toUpperCase();
 
-    // Nama kategori belum dikirim API, jadi sementara tampilkan tanggal
+    // Nama kategori belum dikirim API, jadi sementara tampilkan tanggal.
     final subtitle = (item.category != null && item.category!.isNotEmpty)
         ? item.category
         : (item.date != null ? Formatter.shortDate(item.date!) : null);

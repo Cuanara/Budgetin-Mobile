@@ -498,6 +498,7 @@ class _PasswordUpdatedDialogState extends State<_PasswordUpdatedDialog> {
                 size: 80,
                 color: AppColors.success,
                 startDelay: Duration(milliseconds: 200),
+                repeat: false,
               ),
               const SizedBox(height: 20),
               const Text(

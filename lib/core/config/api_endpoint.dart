@@ -48,6 +48,9 @@ class ApiEndpoint {
 
   static String confirmWishlistPurchase(String id) =>
       '${wishlistById(id)}/confirm-purchase';
+      
+  static String moveWishlistToSavings(String id) =>
+    '${wishlistById(id)}/move-to-savings';
 
   // Budget
   static const String budgets = '/budgets';

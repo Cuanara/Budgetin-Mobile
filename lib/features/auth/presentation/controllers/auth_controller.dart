@@ -5,6 +5,7 @@ import '../../../../core/errors/failure.dart';
 import '../../../../core/session/session_password.dart'; // BARU
 import '../../../../core/usecase/usecase.dart';
 import '../../../../routes/app_routes.dart';
+import '../../../../shared/widgets/app_toast.dart';
 import '../../data/datasources/google_auth_service.dart';
 import '../../domain/usecases/forgot_password_usecase.dart';
 import '../../domain/usecases/login_google_usecase.dart';
@@ -86,12 +87,14 @@ class AuthController extends GetxController {
 
     await result.fold<Future<void>>(
       (failure) async {
+        final String msg;
         if (failure is ServerFailure &&
             (failure.statusCode == 401 || failure.statusCode == 422)) {
-          errorMessage.value = 'Email atau password salah. Coba lagi';
+          msg = 'Email atau password salah. Coba lagi';
         } else {
-          errorMessage.value = failure.message;
+          msg = failure.message;
         }
+        errorMessage.value = msg;
       },
       (_) async {
         // BARU: hanya di memori, supaya kolom Password di Profil bisa dilihat
@@ -120,16 +123,15 @@ class AuthController extends GetxController {
 
       await result.fold<Future<void>>(
         (failure) async {
+          final String msg;
           if (failure is ServerFailure && failure.statusCode == 401) {
-            errorMessage.value =
-                'Token Google tidak valid atau sudah kedaluwarsa.';
-          } else if (failure is ServerFailure &&
-              failure.statusCode == 403) {
-            errorMessage.value =
-                'Email akun Google belum terverifikasi.';
+            msg = 'Token Google tidak valid atau sudah kedaluwarsa.';
+          } else if (failure is ServerFailure && failure.statusCode == 403) {
+            msg = 'Email akun Google belum terverifikasi.';
           } else {
-            errorMessage.value = failure.message;
+            msg = failure.message;
           }
+          errorMessage.value = msg;
         },
         (_) async {
           SessionPassword.clear(); // BARU: akun Google tidak memakai password
@@ -213,7 +215,10 @@ class AuthController extends GetxController {
 
       return result.fold<String?>(
         (failure) => failure.message,
-        (_) => null,
+        (_) {
+          AppToast.success('Kode OTP reset password telah dikirim.');
+          return null;
+        },
       );
     } catch (e) {
       debugPrint('Forgot password error: $e');
@@ -266,6 +271,7 @@ class AuthController extends GetxController {
         (_) {
           // BARU: password yang tersimpan di memori sudah tidak berlaku
           SessionPassword.clear();
+          AppToast.success('Password berhasil diperbarui.');
           return null;
         },
       );

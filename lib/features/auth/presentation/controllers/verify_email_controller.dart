@@ -56,7 +56,9 @@ class VerifyEmailController extends GetxController {
     errorMessage.value = null;
 
     if (otp.length < 6) {
-      errorMessage.value = 'Masukkan 6 digit kode OTP.';
+      const msg = 'Masukkan 6 digit kode OTP.';
+      errorMessage.value = msg;
+      AppToast.info(msg);
       return;
     }
 
@@ -70,11 +72,14 @@ class VerifyEmailController extends GetxController {
 
     result.fold(
       (failure) {
+        final String msg;
         if (failure is ServerFailure && failure.statusCode == 429) {
-          errorMessage.value = 'Terlalu banyak percobaan. Minta kode baru.';
+          msg = 'Terlalu banyak percobaan. Minta kode baru.';
         } else {
-          errorMessage.value = failure.message;
+          msg = failure.message;
         }
+        errorMessage.value = msg;
+        AppToast.error(msg);
       },
       (_) {
         // Setelah OTP berhasil, tampilkan halaman Verifikasi Berhasil.
@@ -95,11 +100,14 @@ class VerifyEmailController extends GetxController {
 
     result.fold(
       (failure) {
+        final String msg;
         if (failure is ServerFailure && failure.statusCode == 429) {
-          errorMessage.value = 'Terlalu cepat. Tunggu sebentar lalu coba lagi.';
+          msg = 'Terlalu cepat. Tunggu sebentar lalu coba lagi.';
         } else {
-          errorMessage.value = failure.message;
+          msg = failure.message;
         }
+        errorMessage.value = msg;
+        AppToast.error(msg);
       },
       (_) {
         AppToast.success('Kode OTP baru telah dikirim.');

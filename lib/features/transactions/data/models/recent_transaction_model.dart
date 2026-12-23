@@ -11,6 +11,8 @@ class RecentTransactionModel {
     this.category,
     this.note,
     this.createdAt,
+    this.source,
+    this.savingsGoalId,
   });
 
   final String id;
@@ -22,6 +24,12 @@ class RecentTransactionModel {
   final String? category;
   final String? note;
   final String? createdAt; // ISO 8601
+  final String? source; // "budget" atau "savings"
+  final String? savingsGoalId;
+
+  /// True jika transaksi ini milik Tabungan.
+  bool get isSavings =>
+      source?.toLowerCase() == 'savings' || savingsGoalId != null;
 
   factory RecentTransactionModel.fromJson(Map<String, dynamic> json) {
     final rawCategory =
@@ -31,9 +39,7 @@ class RecentTransactionModel {
         json['categoryName'];
 
     final category = _extractCategoryName(rawCategory);
-    final rawCategoryId = json['category_id']?.toString().trim();
-    final categoryId =
-        (rawCategoryId == null || rawCategoryId.isEmpty) ? null : rawCategoryId;
+    final categoryId = _cleanText(json['category_id']);
 
     final rawDescription =
         (json['description'] ?? json['title'] ?? json['name'] ?? '')
@@ -70,19 +76,23 @@ class RecentTransactionModel {
       category: category,
       note: note,
       createdAt: json['created_at']?.toString(),
+      source: _cleanText(json['source']),
+      savingsGoalId: _cleanText(json['savings_goal_id']),
     );
   }
 
-  static String? _extractCategoryName(dynamic raw) {
-    if (raw == null) return null;
-    if (raw is Map) {
-      final candidate =
-          raw['name'] ?? raw['title'] ?? raw['label'] ?? raw['category_name'];
-      final text = candidate?.toString().trim() ?? '';
-      return text.isEmpty ? null : text;
-    }
-    final text = raw.toString().trim();
+  static String? _cleanText(dynamic raw) {
+    final text = raw?.toString().trim() ?? '';
     return text.isEmpty ? null : text;
+  }
+
+  static String? _extractCategoryName(dynamic raw) {
+    if (raw is Map) {
+      return _cleanText(
+        raw['name'] ?? raw['title'] ?? raw['label'] ?? raw['category_name'],
+      );
+    }
+    return _cleanText(raw);
   }
 
   Map<String, dynamic> toJson() => {
@@ -95,6 +105,8 @@ class RecentTransactionModel {
         'category': category,
         'notes': note,
         'created_at': createdAt,
+        'source': source,
+        'savings_goal_id': savingsGoalId,
       };
 
   static int _toInt(dynamic v) {

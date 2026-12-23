@@ -44,12 +44,12 @@ class BudgetController extends GetxController {
   int get availablePercent => (100 - totalPercent).clamp(0, 100);
 
   // Angka saldo wallet Budget yang ditampilkan.
-int get budgetAmount => budgetWalletBalance.value ?? 0;
+  int get budgetAmount => budgetWalletBalance.value ?? 0;
 
-// Alokasi tetap dihitung dari pemasukan, bukan saldo wallet
-// yang berkurang setiap kali ada pengeluaran.
-int allocationOf(BudgetCategory category) =>
-    income.value * category.percent ~/ 100;
+  // Alokasi tetap dihitung dari pemasukan, bukan saldo wallet
+  // yang berkurang setiap kali ada pengeluaran.
+  int allocationOf(BudgetCategory category) =>
+      income.value * category.percent ~/ 100;
 
   @override
   void onInit() {

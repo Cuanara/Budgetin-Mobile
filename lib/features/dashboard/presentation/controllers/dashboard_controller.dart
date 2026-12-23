@@ -1,5 +1,6 @@
 import 'package:budgetin_mobile/features/budget/presentation/controllers/budget_controller.dart';
 import 'package:budgetin_mobile/features/history/presentation/controllers/history_controller.dart';
+import 'package:budgetin_mobile/features/notification/data/services/local_notification_service.dart';
 import 'package:budgetin_mobile/features/transactions/presentation/controllers/transaction_controller.dart';
 import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
@@ -43,6 +44,12 @@ class DashboardController extends GetxController {
     )
       y,
   ];
+
+  @override
+  void onReady() {
+    super.onReady();
+    LocalNotificationService.instance.flushPendingNavigation();
+  }
 
   @override
   void onInit() {
@@ -113,9 +120,7 @@ class DashboardController extends GetxController {
 
     if (Get.isRegistered<BudgetController>()) {
       final budget = Get.find<BudgetController>();
-      _workers.add(
-        ever<int>(budget.income, (_) => _reapplyYearlyEnrichment()),
-      );
+      _workers.add(ever<int>(budget.income, (_) => _reapplyYearlyEnrichment()));
       _workers.add(
         ever<List<dynamic>>(
           budget.categories,
@@ -247,7 +252,8 @@ class DashboardController extends GetxController {
         }
       }
 
-      if (totalsByCategory.isEmpty && Get.isRegistered<TransactionController>()) {
+      if (totalsByCategory.isEmpty &&
+          Get.isRegistered<TransactionController>()) {
         final txCtrl = Get.find<TransactionController>();
         for (final tx in txCtrl.recentTransactions) {
           final dynamic item = tx;
@@ -271,14 +277,14 @@ class DashboardController extends GetxController {
           MonthCategoryExpense(name: entry.key, amount: entry.value),
       ]..sort((a, b) => b.amount.compareTo(a.amount));
 
-      final computedSum =
-          computed.fold<int>(0, (sum, item) => sum + item.amount);
+      final computedSum = computed.fold<int>(
+        0,
+        (sum, item) => sum + item.amount,
+      );
 
       if (computed.isEmpty && m.total > 0) {
         final fallbackName = _firstBudgetCategoryName() ?? 'Pengeluaran';
-        computed = [
-          MonthCategoryExpense(name: fallbackName, amount: m.total),
-        ];
+        computed = [MonthCategoryExpense(name: fallbackName, amount: m.total)];
       } else if (m.total > 0 && computedSum > m.total && computedSum > 0) {
         final ratio = m.total / computedSum;
         computed = [

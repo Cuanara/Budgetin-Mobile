@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:budgetin_mobile/core/config/api_endpoint.dart';
+import 'package:budgetin_mobile/core/network/dio_client.dart';
 import 'package:dartz/dartz.dart' show Either, Unit;
 import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
@@ -84,7 +86,11 @@ class WishlistController extends GetxController {
 
   List<Wishlist> get _activeItems {
     return items
-        .where((wishlist) => wishlist.status == WishlistStatus.active)
+        .where(
+          (wishlist) =>
+              wishlist.status == WishlistStatus.active &&
+              !addedToSavingsIds.contains(wishlist.id),
+        )
         .toList();
   }
 
@@ -104,6 +110,7 @@ class WishlistController extends GetxController {
 
   void markAddedToSavings(String id) {
     addedToSavingsIds.add(id);
+    addedToSavingsIds.refresh();
   }
 
   Wishlist? byId(String id) {
@@ -143,8 +150,10 @@ class WishlistController extends GetxController {
           debugPrint('❌ [Wishlist] detail gagal: ${failure.message}');
         },
         (wishlist) {
-          final displayedWishlist =
-              _withSharedSavingsBalance(wishlist, savingsBalance.value);
+          final displayedWishlist = _withSharedSavingsBalance(
+            wishlist,
+            savingsBalance.value,
+          );
 
           detail = displayedWishlist;
           _upsertWishlist(displayedWishlist);
@@ -160,8 +169,10 @@ class WishlistController extends GetxController {
   }
 
   void _upsertWishlist(Wishlist wishlist) {
-    final displayedWishlist =
-        _withSharedSavingsBalance(wishlist, savingsBalance.value);
+    final displayedWishlist = _withSharedSavingsBalance(
+      wishlist,
+      savingsBalance.value,
+    );
     final index = items.indexWhere((item) => item.id == displayedWishlist.id);
 
     if (index == -1) {
@@ -244,6 +255,10 @@ class WishlistController extends GetxController {
 
     final list = items.where((wishlist) {
       if (wishlist.status != status) return false;
+      if (status == WishlistStatus.active &&
+          addedToSavingsIds.contains(wishlist.id)) {
+        return false;
+      }
       if (pendingOnly && !_isPending(wishlist)) return false;
       if (!_matchesQuickFilter(wishlist)) return false;
 
@@ -302,6 +317,31 @@ class WishlistController extends GetxController {
     return 0;
   }
 
+  /// Saldo wallet "Wishlist" (`GET /api/wallets`), tempat uang wishlist
+  /// disimpan server. Null kalau gagal dimuat atau wallet-nya tidak ada.
+  Future<int?> _wishlistWalletBalance() async {
+    try {
+      final response = await Get.find<DioClient>().dio.get<dynamic>(
+        ApiEndpoint.wallets,
+      );
+      final dynamic body = response.data;
+      final dynamic rows = body is Map ? body['data'] : body;
+      if (rows is! List) return null;
+
+      for (final row in rows) {
+        if (row is Map &&
+            row['name']?.toString().trim().toLowerCase() == 'wishlist') {
+          final balance = double.tryParse('${row['balance']}');
+          debugPrint('👛 [Wishlist] saldo wallet Wishlist: $balance');
+          return balance?.round();
+        }
+      }
+    } catch (error) {
+      debugPrint('⚠️ [Wishlist] gagal memuat wallet: $error');
+    }
+    return null;
+  }
+
   Future<void> load() async {
     isLoading.value = true;
     errorMessage.value = null;
@@ -347,6 +387,8 @@ class WishlistController extends GetxController {
         );
       }
 
+      // Saldo wallet didahulukan, target tabungan hanya cadangan.
+      resolvedBalance = await _wishlistWalletBalance() ?? resolvedBalance;
       savingsBalance.value = resolvedBalance;
 
       wishlistsResult.fold(
@@ -370,6 +412,13 @@ class WishlistController extends GetxController {
   }
 
   Future<void> refreshSavingsBalance() async {
+    final walletBalance = await _wishlistWalletBalance();
+    if (walletBalance != null) {
+      savingsBalance.value = walletBalance;
+      _applySharedSavingsBalanceToItems();
+      return;
+    }
+
     try {
       final result = await _getSavings(const NoParams());
 

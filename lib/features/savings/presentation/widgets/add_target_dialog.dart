@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/money_utils.dart';
+import '../../../../shared/widgets/app_toast.dart';
 
 class NewTargetResult {
   const NewTargetResult({required this.name, this.target});
@@ -44,15 +45,28 @@ class _AddTargetDialogState extends State<_AddTargetDialog> {
   }
 
   void _submit() {
-    if (!(_formKey.currentState?.validate() ?? false)) return;
-
+    final name = _nameC.text.trim();
     final rawTarget = _targetC.text.trim().replaceAll('.', '');
     final parsedTarget = rawTarget.isEmpty ? null : int.tryParse(rawTarget);
 
+    if (!(_formKey.currentState?.validate() ?? false)) {
+      if (name.isEmpty) {
+        AppToast.info('Kamu belum mengisi nama target.');
+      } else if (rawTarget.isEmpty || parsedTarget == null || parsedTarget <= 0) {
+        AppToast.info('Kamu belum mengisi nominal target.');
+      }
+      return;
+    }
+
+    if (rawTarget.isEmpty || parsedTarget == null || parsedTarget <= 0) {
+      AppToast.info('Kamu belum mengisi target.');
+      return;
+    }
+
     Navigator.of(context).pop(
       NewTargetResult(
-        name: _nameC.text.trim(),
-        target: parsedTarget != null && parsedTarget > 0 ? parsedTarget : null,
+        name: name,
+        target: parsedTarget,
       ),
     );
   }
@@ -143,9 +157,12 @@ class _AddTargetDialogState extends State<_AddTargetDialog> {
                   validator: (value) {
                     final raw = value?.trim().replaceAll('.', '') ?? '';
 
-                    if (raw.isEmpty) return null;
+                    if (raw.isEmpty) {
+                      return 'Target wajib diisi';
+                    }
 
-                    if (int.tryParse(raw) == null) {
+                    final parsed = int.tryParse(raw);
+                    if (parsed == null || parsed <= 0) {
                       return 'Nominal target tidak valid';
                     }
 

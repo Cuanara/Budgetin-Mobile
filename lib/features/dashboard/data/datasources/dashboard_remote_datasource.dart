@@ -119,7 +119,7 @@ class DashboardRemoteDataSourceImpl implements DashboardRemoteDataSource {
 
       return DashboardModel(
         userName: data['user_name']?.toString() ?? '',
-        balance: walletTotal ?? _toInt(balanceData['amount']),
+        balance: _toInt(balanceData['amount']) + _toInt(savingsData['amount']),
         balanceBadge:
             balanceData['badge']?.toString() ??
                 data['balance_badge']?.toString(),
@@ -375,6 +375,12 @@ class DashboardRemoteDataSourceImpl implements DashboardRemoteDataSource {
   Future<int?> _tryGetWalletsTotal() async {
     try {
       final response = await dio.get<dynamic>(_walletsPath);
+
+      // SEMENTARA: hapus setelah selesai mengecek.
+      if (kDebugMode) {
+        debugPrint('👛 wallets: ${jsonEncode(response.data)}', wrapWidth: 800);
+      }
+
       dynamic value = _decode(response.data);
 
       // Mendukung {"data": [...]}.

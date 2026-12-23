@@ -1,5 +1,7 @@
 import 'package:budgetin_mobile/core/config/api_endpoint.dart';
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../core/network/dio_error_mapper.dart';
 import '../../domain/entities/user_profile.dart';
@@ -60,6 +62,55 @@ class ProfileRemoteDataSourceImpl implements ProfileRemoteDataSource {
 
   String? _cachedSettingId;
 
+  /// Akun yang sedang dimuat, supaya pilihan toggle disimpan per akun.
+  String _userId = '';
+
+  static const _lastUserKey = 'budgetin.preference.last_user';
+
+  String _preferenceKey(NotificationPreference preference) =>
+      'budgetin.preference.$_userId.${preference.name}';
+
+  Future<void> _loadPreferences(dynamic responseData) async {
+    final userId = _stringValue(_extractUserMap(responseData), ['id']);
+    if (userId != _userId) _cachedSettingId = null;
+    _userId = userId;
+
+    final storage = await SharedPreferences.getInstance();
+    await storage.setString(_lastUserKey, userId);
+
+    // Belum pernah disimpan: pakai nilai awal.
+    for (final preference in _localPreferences.keys.toList()) {
+      _localPreferences[preference] =
+          preference != NotificationPreference.transactionSuccess;
+    }
+    await _applySavedPreferences();
+
+    try {
+      await getNotificationSettings();
+    } catch (error) {
+      debugPrint('⚠️ [Profile] GET /settings gagal, pakai simpanan HP: $error');
+    }
+    debugPrint('⚙️ [Profile] toggle yang dipakai: $_localPreferences');
+  }
+
+  /// Pilihan yang disimpan di HP selalu menang atas data server.
+  Future<void> _applySavedPreferences() async {
+    final storage = await SharedPreferences.getInstance();
+    if (_userId.isEmpty) _userId = storage.getString(_lastUserKey) ?? '';
+
+    for (final preference in _localPreferences.keys.toList()) {
+      final saved = storage.getBool(_preferenceKey(preference));
+      if (saved != null) _localPreferences[preference] = saved;
+    }
+  }
+
+  Future<void> _savePreferences() async {
+    final storage = await SharedPreferences.getInstance();
+    for (final entry in _localPreferences.entries) {
+      await storage.setBool(_preferenceKey(entry.key), entry.value);
+    }
+  }
+
   String _settingsPath({String? id}) {
     final basePath = _dio.options.baseUrl.toLowerCase().endsWith('/api')
         ? '/settings'
@@ -72,6 +123,7 @@ class ProfileRemoteDataSourceImpl implements ProfileRemoteDataSource {
   Future<UserProfile> getProfile() async {
     try {
       final response = await _dio.get(ApiEndpoint.me);
+      await _loadPreferences(response.data);
       return _mapUserResponse(response.data);
     } on DioException catch (e) {
       throw mapDioException(e);
@@ -143,7 +195,9 @@ class ProfileRemoteDataSourceImpl implements ProfileRemoteDataSource {
     NotificationPreference preference,
     bool value,
   ) async {
+    final previous = _localPreferences[preference] ?? !value;
     _localPreferences[preference] = value;
+    await _savePreferences();
 
     final currentPayload = NotificationSettingsPayload(
       id: _cachedSettingId,
@@ -155,20 +209,32 @@ class ProfileRemoteDataSourceImpl implements ProfileRemoteDataSource {
           _localPreferences[NotificationPreference.transactionSuccess] ?? false,
     );
 
-    if (_cachedSettingId != null && _cachedSettingId!.isNotEmpty) {
-      await updateNotificationSettings(_cachedSettingId!, currentPayload);
-    } else {
-      final created = await createNotificationSettings(currentPayload);
-      if (created.id != null && created.id!.trim().isNotEmpty) {
-        _cachedSettingId = created.id!.trim();
+    try {
+      if (_cachedSettingId != null && _cachedSettingId!.isNotEmpty) {
+        await updateNotificationSettings(_cachedSettingId!, currentPayload);
+      } else {
+        final created = await createNotificationSettings(currentPayload);
+        if (created.id != null && created.id!.trim().isNotEmpty) {
+          _cachedSettingId = created.id!.trim();
+        }
       }
+    } catch (_) {
+      _localPreferences[preference] = previous;
+      await _savePreferences();
+      rethrow;
     }
+
+    // Respons server bisa berisi nilai lama, jadi pilihan user dipertahankan.
+    debugPrint('⚙️ [Profile] simpan ${preference.name} = $value');
+    _localPreferences[preference] = value;
+    await _savePreferences();
   }
 
   @override
   Future<NotificationSettingsPayload?> getNotificationSettings() async {
     try {
       final response = await _dio.get<dynamic>(_settingsPath());
+      debugPrint('⚙️ [Profile] GET /settings: ${response.data}');
       final parsed = _parseSettingsResponse(response.data);
       if (parsed == null) return null;
 
@@ -176,7 +242,19 @@ class ProfileRemoteDataSourceImpl implements ProfileRemoteDataSource {
         _cachedSettingId = parsed.id!.trim();
       }
       _syncLocalPreferences(parsed);
-      return parsed;
+      await _applySavedPreferences();
+
+      return NotificationSettingsPayload(
+        id: parsed.id,
+        delayEnded:
+            _localPreferences[NotificationPreference.delayEnded] ?? false,
+        dayBefore: _localPreferences[NotificationPreference.dayBefore] ?? false,
+        balanceEnough:
+            _localPreferences[NotificationPreference.balanceEnough] ?? false,
+        transactionSuccess:
+            _localPreferences[NotificationPreference.transactionSuccess] ??
+            false,
+      );
     } on DioException catch (e) {
       throw mapDioException(e);
     }

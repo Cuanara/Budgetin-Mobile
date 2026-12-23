@@ -31,7 +31,7 @@ class AuthRepositoryImpl implements AuthRepository {
     required bool remember,
   }) {
     return guardCall(() async {
-      final response = await remote.login(email, password, remember: true);
+      final response = await remote.login(email, password, remember: remember);
       await _saveSession(response.accessToken);
       return unit;
     });
@@ -43,7 +43,7 @@ class AuthRepositoryImpl implements AuthRepository {
     required bool remember,
   }) {
     return guardCall(() async {
-      final response = await remote.loginGoogle(idToken, remember: true);
+      final response = await remote.loginGoogle(idToken, remember: remember);
       await _saveSession(response.accessToken);
       return unit;
     });
@@ -103,6 +103,19 @@ class AuthRepositoryImpl implements AuthRepository {
         passwordConfirmation: passwordConfirmation,
       );
       return unit;
+    });
+  }
+
+  @override
+  Future<Either<Failure, String>> refreshToken() {
+    return guardCall(() async {
+      final response = await remote.refreshToken();
+      final newToken = response.accessToken.trim();
+      if (newToken.isEmpty) {
+        throw const FormatException('Access token hasil refresh kosong.');
+      }
+      await _saveSession(newToken);
+      return newToken;
     });
   }
 

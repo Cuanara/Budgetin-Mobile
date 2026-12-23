@@ -37,9 +37,7 @@ class HistoryController extends GetxController {
 
   /// Daftar kategori unik dari data, untuk dropdown filter.
   List<String> get categories {
-    final set = <String>{
-      for (final t in items) normalizeCategory(t.category),
-    };
+    final set = <String>{for (final t in items) normalizeCategory(t.category)};
     final list = set.toList()
       ..sort((a, b) {
         final aIsOther = a.toLowerCase() == 'lainnya';
@@ -71,7 +69,8 @@ class HistoryController extends GetxController {
       if (to != null && d.isAfter(onlyDay(to))) return false;
 
       if (q.isNotEmpty) {
-        final hit = t.title.toLowerCase().contains(q) ||
+        final hit =
+            t.title.toLowerCase().contains(q) ||
             itemCategory.toLowerCase().contains(q) ||
             (t.note ?? '').toLowerCase().contains(q);
         if (!hit) return false;

@@ -4,7 +4,7 @@ import '../../../../core/theme/app_colors.dart';
 void showUndoToast(
   BuildContext context, {
   required String message,
-  required VoidCallback onUndo,
+  VoidCallback? onUndo,
 }) {
   final messenger = ScaffoldMessenger.of(context);
   messenger.hideCurrentSnackBar();
@@ -13,37 +13,25 @@ void showUndoToast(
       behavior: SnackBarBehavior.floating,
       backgroundColor: AppColors.primary,
       margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-      padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
-      duration: const Duration(seconds: 5),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      duration: const Duration(seconds: 3),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       content: Row(
         children: [
+          const Icon(
+            Icons.check_circle_outline,
+            color: Colors.white,
+            size: 20,
+          ),
+          const SizedBox(width: 10),
           Expanded(
             child: Text(
               message,
               style: const TextStyle(
                 fontSize: 12,
-                fontWeight: FontWeight.w600,
+                fontWeight: FontWeight.w700,
                 color: Colors.white,
               ),
-            ),
-          ),
-          TextButton(
-            onPressed: () {
-              messenger.hideCurrentSnackBar();
-              onUndo();
-            },
-            style: TextButton.styleFrom(
-              backgroundColor: Colors.white,
-              foregroundColor: AppColors.primary,
-              shape: const StadiumBorder(),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-              minimumSize: Size.zero,
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            ),
-            child: const Text(
-              'Urungkan',
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
             ),
           ),
         ],

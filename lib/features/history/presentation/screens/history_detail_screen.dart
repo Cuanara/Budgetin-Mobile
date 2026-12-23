@@ -345,7 +345,7 @@ class _TransactionDetailsCard extends StatelessWidget {
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.error,
                   foregroundColor: Colors.white,
-                  disabledBackgroundColor: AppColors.error.withOpacity(0.6),
+                  disabledBackgroundColor: AppColors.error.withValues(alpha: 0.6),
                   textStyle: const TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
