@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:budgetin_mobile/core/utils/app_date_picker.dart';
 import 'package:dio/dio.dart';
 import 'package:file_saver/file_saver.dart';
 import 'package:flutter/material.dart';
@@ -28,20 +27,6 @@ class _HistoryExportButtonState extends State<HistoryExportButton> {
       'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
   bool _isDownloading = false;
-
-  Future<DateTimeRange?> _pickPeriod() {
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final firstDayOfMonth = DateTime(now.year, now.month, 1);
-
-    return showAppDateRangePicker(
-      context: context,
-      firstDate: DateTime(2000, 1, 1),
-      lastDate: today,
-      initialStart: firstDayOfMonth.isAfter(today) ? today : firstDayOfMonth,
-      initialEnd: today,
-    );
-  }
 
   String _safeFileName(String raw, {String fallback = 'riwayat_transaksi'}) {
     final cleaned = raw
@@ -101,17 +86,15 @@ class _HistoryExportButtonState extends State<HistoryExportButton> {
     return 'File Excel berhasil disimpan';
   }
 
-  Future<void> _pickPeriodAndDownload() async {
+  Future<void> _download() async {
     if (_isDownloading) return;
-
-    final period = await _pickPeriod();
-
-    if (!mounted || period == null) return;
 
     setState(() => _isDownloading = true);
 
-    final startDate = _formatApiDate(period.start);
-    final endDate = _formatApiDate(period.end);
+    // Periode otomatis: tanggal 1 bulan ini sampai hari ini
+    final now = DateTime.now();
+    final startDate = _formatApiDate(DateTime(2000, 1, 1));
+    final endDate = _formatApiDate(now);
 
     try {
       final response = await widget.dio.get<List<int>>(
@@ -216,7 +199,7 @@ class _HistoryExportButtonState extends State<HistoryExportButton> {
         color: AppColors.primary,
         shape: const CircleBorder(),
         child: InkWell(
-          onTap: _isDownloading ? null : _pickPeriodAndDownload,
+          onTap: _isDownloading ? null : _download,
           customBorder: const CircleBorder(),
           child: SizedBox(
             width: 44,
