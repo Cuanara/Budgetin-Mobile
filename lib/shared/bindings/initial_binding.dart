@@ -2,11 +2,13 @@ import 'package:budgetin_mobile/features/auth/data/datasources/auth_local_dataso
 import 'package:budgetin_mobile/features/auth/data/datasources/auth_remote_datasource.dart';
 import 'package:budgetin_mobile/features/auth/domain/repositories/auth_repository.dart';
 import 'package:budgetin_mobile/features/auth/domain/repositories/auth_repository_impl.dart';
+import 'package:budgetin_mobile/features/history/presentation/bindings/history_binding.dart';
 import 'package:budgetin_mobile/features/savings/presentation/bindings/savings_binding.dart';
 import 'package:budgetin_mobile/features/transactions/presentation/bindings/transaction_binding.dart';
 import 'package:budgetin_mobile/features/wallets/presentation/bindings/wallet_binding.dart';
 import 'package:budgetin_mobile/routes/app_routes.dart';
 import 'package:budgetin_mobile/shared/bindings/account_binding.dart';
+import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -24,20 +26,25 @@ class InitialBinding extends Bindings {
     dioClient = DioClient(
       token: (savedToken != null && savedToken.isNotEmpty) ? savedToken : null,
       onRefreshToken: () async {
-        final currentToken = prefs.getString(AppConstants.tokenKey)?.trim();
-        if (currentToken == null || currentToken.isEmpty) return null;
+        final local = Get.find<AuthLocalDataSource>();
+        final saved = await local.getRefreshToken();
+        debugPrint('REFRESH jalan, punya refresh token: ${saved != null && saved.isNotEmpty}');
+        if (saved == null || saved.isEmpty) return null;
 
-        final remote = Get.find<AuthRemoteDataSource>();
-        final authRes = await remote.refreshToken();
-        final newToken = authRes.accessToken.trim();
+        final res = await Get.find<AuthRemoteDataSource>().refreshToken(saved);
+        final newToken = res.accessToken.trim();
         if (newToken.isEmpty) return null;
 
-        await prefs.setString(AppConstants.tokenKey, newToken);
+        await local.saveToken(newToken);
+        final newRefresh = res.refreshToken?.trim();
+        if (newRefresh != null && newRefresh.isNotEmpty) {
+          await local.saveRefreshToken(newRefresh);
+        }
         dioClient.setToken(newToken);
         return newToken;
       },
       onClearSession: () async {
-        await prefs.remove(AppConstants.tokenKey);
+        await Get.find<AuthLocalDataSource>().clearToken();
         dioClient.setToken(null);
       },
       onSessionExpired: () {
@@ -69,6 +76,7 @@ class InitialBinding extends Bindings {
 
     AccountBinding().dependencies();
     TransactionBinding().dependencies();
+    HistoryBinding().dependencies();
     SavingsBinding().dependencies();
     WalletBinding().dependencies();
 

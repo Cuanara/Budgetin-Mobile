@@ -8,6 +8,7 @@ class AuthResponseModel {
     required this.accessToken,
     this.tokenType,
     this.expiresIn,
+    this.refreshToken,
   });
 
   @JsonKey(name: 'access_token')
@@ -18,6 +19,9 @@ class AuthResponseModel {
 
   @JsonKey(name: 'expires_in')
   final int? expiresIn;
+
+  @JsonKey(name: 'refresh_token')
+  final String? refreshToken;
 
   factory AuthResponseModel.fromJson(Map<String, dynamic> json) =>
       _$AuthResponseModelFromJson(json);

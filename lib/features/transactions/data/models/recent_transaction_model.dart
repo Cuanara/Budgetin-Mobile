@@ -115,10 +115,11 @@ class RecentTransactionModel {
   }
 
   RecentTransaction toEntity() => RecentTransaction(
-        id: id,
-        title: description.isEmpty ? 'Tanpa keterangan' : description,
-        amount: amount,
-        type: isIncome ? TransactionType.income : TransactionType.expense,
-        date: DateTime.tryParse(transactionDate ?? ''),
-      );
+      id: id,
+      title: description.isEmpty ? 'Tanpa keterangan' : description,
+      amount: amount,
+      type: isIncome ? TransactionType.income : TransactionType.expense,
+      date: DateTime.tryParse(transactionDate ?? ''),
+      category: category,
+    );
 }

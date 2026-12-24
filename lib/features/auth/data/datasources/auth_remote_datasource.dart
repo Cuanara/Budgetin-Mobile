@@ -32,7 +32,7 @@ abstract class AuthRemoteDataSource {
     required String passwordConfirmation,
   });
 
-  Future<AuthResponseModel> refreshToken();
+  Future<AuthResponseModel> refreshToken(String refreshToken);
 
   Future<void> logout();
 }
@@ -51,11 +51,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
     try {
       final response = await dio.post(
         ApiEndpoint.login,
-        data: {
-          'email': email,
-          'password': password,
-          'remember': remember,
-        },
+        data: {'email': email, 'password': password, 'remember': remember},
       );
 
       return _parse(response.data);
@@ -148,21 +144,17 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
   }
 
   @override
-  Future<AuthResponseModel> refreshToken() async {
+  Future<AuthResponseModel> refreshToken(String refreshToken) async {
     try {
-      // baseUrl sudah https://api.budgetin.app/api, jadi '/refresh' -> /api/refresh
       final response = await dio.post(
         '/refresh',
-        options: Options(
-          headers: {
-            'X-Client-Platform': 'mobile',
-          },
-        ),
+        data: {'refresh_token': refreshToken},
       );
-
       return _parse(response.data);
     } on DioException catch (e) {
-      throw mapDioException(e);
+      final code = e.response?.statusCode;
+      if (const [400, 401, 403, 422].contains(code)) throw mapDioException(e);
+      rethrow; // internet putus / server error
     }
   }
 
