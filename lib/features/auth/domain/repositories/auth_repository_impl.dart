@@ -1,5 +1,6 @@
 import 'package:budgetin_mobile/features/auth/data/datasources/auth_local_datasource.dart';
 import 'package:budgetin_mobile/features/auth/data/datasources/auth_remote_datasource.dart';
+import 'package:budgetin_mobile/features/auth/data/models/auth_response_model.dart';
 import 'package:dartz/dartz.dart' show Either, Right, Unit, unit;
 
 import '../../../../core/errors/failure.dart';
@@ -18,10 +19,15 @@ class AuthRepositoryImpl implements AuthRepository {
   final AuthLocalDataSource local;
   final DioClient dioClient;
 
-  Future<void> _saveSession(String token) async {
-    final cleanToken = token.trim();
-    dioClient.setToken(cleanToken);
-    await local.saveToken(cleanToken);
+  Future<void> _saveSession(AuthResponseModel res) async {
+    final access = res.accessToken.trim();
+    dioClient.setToken(access);
+    await local.saveToken(access);
+
+    final refresh = res.refreshToken?.trim();
+    if (refresh != null && refresh.isNotEmpty) {
+      await local.saveRefreshToken(refresh);
+    }
   }
 
   @override
@@ -32,7 +38,7 @@ class AuthRepositoryImpl implements AuthRepository {
   }) {
     return guardCall(() async {
       final response = await remote.login(email, password, remember: remember);
-      await _saveSession(response.accessToken);
+      await _saveSession(response);
       return unit;
     });
   }
@@ -44,7 +50,7 @@ class AuthRepositoryImpl implements AuthRepository {
   }) {
     return guardCall(() async {
       final response = await remote.loginGoogle(idToken, remember: remember);
-      await _saveSession(response.accessToken);
+      await _saveSession(response);
       return unit;
     });
   }
@@ -109,12 +115,18 @@ class AuthRepositoryImpl implements AuthRepository {
   @override
   Future<Either<Failure, String>> refreshToken() {
     return guardCall(() async {
-      final response = await remote.refreshToken();
+      final saved = await local.getRefreshToken();
+      if (saved == null || saved.isEmpty) {
+        throw const FormatException('Refresh token tidak ada.');
+      }
+
+      final response = await remote.refreshToken(saved);
       final newToken = response.accessToken.trim();
       if (newToken.isEmpty) {
         throw const FormatException('Access token hasil refresh kosong.');
       }
-      await _saveSession(newToken);
+
+      await _saveSession(response);
       return newToken;
     });
   }

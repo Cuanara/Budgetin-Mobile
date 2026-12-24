@@ -24,7 +24,9 @@ class AuthInterceptor extends Interceptor {
   @override
   void onRequest(RequestOptions options, RequestInterceptorHandler handler) {
     final token = getToken();
-    if (token != null && token.isNotEmpty) {
+    if (token != null &&
+        token.isNotEmpty &&
+        !options.path.contains('/refresh')) {
       options.headers['Authorization'] = 'Bearer $token';
     }
     handler.next(options);
@@ -36,7 +38,8 @@ class AuthInterceptor extends Interceptor {
     final path = err.requestOptions.path;
     final alreadyRetried = err.requestOptions.extra['__retried'] == true;
 
-    final isAuthEndpoint = path.contains('/login') ||
+    final isAuthEndpoint =
+        path.contains('/login') ||
         path.contains('/login-google') ||
         path.contains('/register') ||
         path.contains('/refresh');
@@ -56,8 +59,12 @@ class AuthInterceptor extends Interceptor {
       if (newToken == null || newToken.isEmpty) return handler.next(err);
     } else {
       _isRefreshing = true;
+      var temporaryError = false;
       try {
         newToken = await refreshToken();
+      } on DioException {
+        temporaryError = true;
+        newToken = null;
       } catch (_) {
         newToken = null;
       } finally {
@@ -70,7 +77,7 @@ class AuthInterceptor extends Interceptor {
       _waitQueue.clear();
 
       if (newToken == null || newToken.isEmpty) {
-        await _expireSession();
+        if (!temporaryError) await _expireSession();
         return handler.next(err);
       }
     }

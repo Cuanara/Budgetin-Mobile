@@ -153,6 +153,7 @@ class DashboardRemoteDataSourceImpl implements DashboardRemoteDataSource {
         ApiEndpoint.annualExpenses,
         queryParameters: {'year': year},
       );
+      debugPrint('📊 annual: ${jsonEncode(response.data)}', wrapWidth: 800);
 
       final root = _asMap(response.data, 'Respons pengeluaran tahunan');
       final data = _decode(root['data'] ?? root);

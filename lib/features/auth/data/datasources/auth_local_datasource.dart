@@ -1,10 +1,13 @@
 import 'package:shared_preferences/shared_preferences.dart';
+
 import '../../../../core/constants/app_constants.dart';
 
 abstract class AuthLocalDataSource {
   Future<void> saveToken(String token);
   Future<String?> getToken();
   Future<void> clearToken();
+  Future<void> saveRefreshToken(String token);
+  Future<String?> getRefreshToken();
 }
 
 class AuthLocalDataSourceImpl implements AuthLocalDataSource {
@@ -25,7 +28,17 @@ class AuthLocalDataSourceImpl implements AuthLocalDataSource {
   }
 
   @override
+  Future<void> saveRefreshToken(String token) async {
+    await prefs.setString(AppConstants.refreshTokenKey, token);
+  }
+
+  @override
+  Future<String?> getRefreshToken() async =>
+      prefs.getString(AppConstants.refreshTokenKey)?.trim();
+
+  @override
   Future<void> clearToken() async {
     await prefs.remove(AppConstants.tokenKey);
+    await prefs.remove(AppConstants.refreshTokenKey);
   }
 }
