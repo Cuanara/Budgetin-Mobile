@@ -41,64 +41,64 @@ class AuthInterceptor extends Interceptor {
         path.contains('/register') ||
         path.contains('/refresh');
 
-    if (statusCode == 401 && !isAuthEndpoint && !alreadyRetried) {
-      if (_isRefreshing) {
-        final completer = Completer<String?>();
-        _waitQueue.add((token) => completer.complete(token));
-        final newToken = await completer.future;
+    if (statusCode != 401 || isAuthEndpoint || alreadyRetried) {
+      return handler.next(err);
+    }
 
-        if (newToken != null && newToken.isNotEmpty) {
-          final retryOptions = err.requestOptions;
-          retryOptions.headers['Authorization'] = 'Bearer $newToken';
-          retryOptions.extra['__retried'] = true;
-          try {
-            final response = await dio.fetch(retryOptions);
-            return handler.resolve(response);
-          } catch (e) {
-            return handler.next(err);
-          }
-        }
-        return handler.next(err);
-      }
+    String? newToken;
 
+    if (_isRefreshing) {
+      // Tunggu refresh yang sedang berjalan
+      final completer = Completer<String?>();
+      _waitQueue.add(completer.complete);
+      newToken = await completer.future;
+
+      if (newToken == null || newToken.isEmpty) return handler.next(err);
+    } else {
       _isRefreshing = true;
       try {
-        final newToken = await refreshToken();
-
-        for (final cb in _waitQueue) {
-          cb(newToken);
-        }
-        _waitQueue.clear();
-
-        if (newToken != null && newToken.isNotEmpty) {
-          final retryOptions = err.requestOptions;
-          retryOptions.headers['Authorization'] = 'Bearer $newToken';
-          retryOptions.extra['__retried'] = true;
-          final response = await dio.fetch(retryOptions);
-          return handler.resolve(response);
-        }
+        newToken = await refreshToken();
       } catch (_) {
-        for (final cb in _waitQueue) {
-          cb(null);
-        }
-        _waitQueue.clear();
+        newToken = null;
       } finally {
         _isRefreshing = false;
       }
 
-      if (!_isHandlingExpired) {
-        _isHandlingExpired = true;
-        try {
-          await clearSession();
-          onSessionExpired();
-        } finally {
-          Future.delayed(const Duration(seconds: 2), () {
-            _isHandlingExpired = false;
-          });
-        }
+      for (final cb in _waitQueue) {
+        cb(newToken);
+      }
+      _waitQueue.clear();
+
+      if (newToken == null || newToken.isEmpty) {
+        await _expireSession();
+        return handler.next(err);
       }
     }
 
-    handler.next(err);
+    // Ulangi request dengan token baru
+    final retryOptions = err.requestOptions;
+    retryOptions.headers['Authorization'] = 'Bearer $newToken';
+    retryOptions.extra['__retried'] = true;
+
+    try {
+      final response = await dio.fetch(retryOptions);
+      return handler.resolve(response);
+    } on DioException catch (e) {
+      if (e.response?.statusCode == 401) await _expireSession();
+      return handler.next(e);
+    }
+  }
+
+  Future<void> _expireSession() async {
+    if (_isHandlingExpired) return;
+    _isHandlingExpired = true;
+    try {
+      await clearSession();
+      onSessionExpired();
+    } finally {
+      Future.delayed(const Duration(seconds: 2), () {
+        _isHandlingExpired = false;
+      });
+    }
   }
 }

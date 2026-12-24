@@ -24,8 +24,7 @@ class InitialBinding extends Bindings {
     dioClient = DioClient(
       token: (savedToken != null && savedToken.isNotEmpty) ? savedToken : null,
       onRefreshToken: () async {
-        final currentToken =
-            prefs.getString(AppConstants.tokenKey)?.trim();
+        final currentToken = prefs.getString(AppConstants.tokenKey)?.trim();
         if (currentToken == null || currentToken.isEmpty) return null;
 
         final remote = Get.find<AuthRemoteDataSource>();
@@ -42,9 +41,11 @@ class InitialBinding extends Bindings {
         dioClient.setToken(null);
       },
       onSessionExpired: () {
-        if (Get.currentRoute != AppRoutes.login) {
-          Get.offAllNamed(AppRoutes.login);
-        }
+        // Saat masih di splash, jangan pindah. Splash yang menentukan tujuan.
+        final route = Get.currentRoute;
+        if (route == AppRoutes.splash || route == AppRoutes.login) return;
+
+        Get.offAllNamed(AppRoutes.login);
       },
     );
 
