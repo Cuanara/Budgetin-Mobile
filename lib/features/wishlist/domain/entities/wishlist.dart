@@ -40,12 +40,20 @@ class Wishlist {
 
   DateTime get delayEndsAt => createdAt.add(Duration(days: delayDays));
 
-  bool get isDelayOver => !DateTime.now().isBefore(delayEndsAt);
+  DateTime _dateOnly(DateTime dt) => DateTime(dt.year, dt.month, dt.day);
+
+  bool get isDelayOver {
+    final today = _dateOnly(DateTime.now());
+    final endDate = _dateOnly(delayEndsAt);
+    return !today.isBefore(endDate);
+  }
 
   int get remainingDelayDays {
-    final diff = delayEndsAt.difference(DateTime.now());
-    if (diff.isNegative) return 0;
-    return (diff.inMinutes / (60 * 24)).ceil();
+    if (isDelayOver) return 0;
+    final today = _dateOnly(DateTime.now());
+    final endDate = _dateOnly(delayEndsAt);
+    final days = endDate.difference(today).inDays;
+    return days > 0 ? days : 0;
   }
 
   double get progress => targetAmount <= 0
@@ -67,23 +75,23 @@ class Wishlist {
     return WishlistPhase.delayEnded;
   }
 
- Wishlist copyWith({
-  int? savedAmount,
-  WishlistStatus? status,
-  bool? delayDecided,
-  bool? remindWhenFunded,
-}) =>
-    Wishlist(
-      id: id,
-      name: name,
-      link: link,
-      targetAmount: targetAmount,
-      savedAmount: savedAmount ?? this.savedAmount,
-      category: category,
-      delayDays: delayDays,
-      createdAt: createdAt,
-      status: status ?? this.status,
-      delayDecided: delayDecided ?? this.delayDecided,
-      remindWhenFunded: remindWhenFunded ?? this.remindWhenFunded,
-    );
+  Wishlist copyWith({
+    int? savedAmount,
+    WishlistStatus? status,
+    bool? delayDecided,
+    bool? remindWhenFunded,
+  }) =>
+      Wishlist(
+        id: id,
+        name: name,
+        link: link,
+        targetAmount: targetAmount,
+        savedAmount: savedAmount ?? this.savedAmount,
+        category: category,
+        delayDays: delayDays,
+        createdAt: createdAt,
+        status: status ?? this.status,
+        delayDecided: delayDecided ?? this.delayDecided,
+        remindWhenFunded: remindWhenFunded ?? this.remindWhenFunded,
+      );
 }

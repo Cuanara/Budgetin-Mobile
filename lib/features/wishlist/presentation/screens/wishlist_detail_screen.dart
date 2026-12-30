@@ -1,4 +1,6 @@
 import 'package:budgetin_mobile/features/wishlist/presentation/widgets/restore_wishlist_dialog.dart';
+import 'package:budgetin_mobile/features/wishlist/presentation/widgets/wishlist_fulfilled_dialog.dart';
+import 'package:budgetin_mobile/routes/app_routes.dart';
 import 'package:budgetin_mobile/shared/widgets/app_page_header.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -61,7 +63,18 @@ class _WishlistDetailScreenState extends State<WishlistDetailScreen> {
 
     if (!success || !mounted) return;
 
-    Get.back<dynamic>(result: 'fulfilled');
+    await showWishlistFulfilledDialog(
+      context,
+      wishlistName: item.name,
+      autoDismissDuration: const Duration(seconds: 3),
+    );
+
+    if (!mounted) return;
+
+    Get.offNamedUntil<dynamic>(
+      AppRoutes.wishlist,
+      (route) => route.settings.name == AppRoutes.wishlist || route.isFirst,
+    );
   }
 
   Future<void> _restore(Wishlist item) async {
