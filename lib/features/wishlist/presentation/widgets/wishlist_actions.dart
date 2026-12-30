@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -6,8 +7,6 @@ import '../../../../routes/app_routes.dart';
 import '../../../../shared/widgets/app_toast.dart';
 import '../../../history/presentation/controllers/history_controller.dart';
 import '../../../savings/presentation/controllers/savings_controller.dart';
-import '../../../transactions/data/datasources/transaction_remote_datasource.dart';
-import '../../../transactions/domain/entities/transaction_input.dart';
 import '../../domain/entities/wishlist.dart';
 import '../controllers/wishlist_controller.dart';
 import 'archive_wishlist_dialog.dart';
@@ -78,10 +77,7 @@ class WishlistActions {
 
     if (!context.mounted) return true;
 
-    showUndoToast(
-      context,
-      message: message ?? '${wishlist.name} diarsipkan',
-    );
+    showUndoToast(context, message: message ?? '${wishlist.name} diarsipkan');
 
     return true;
   }
@@ -149,36 +145,12 @@ class WishlistActions {
     }
   }
 
-  /// Mewujudkan wishlist: mencatat ke riwayat pengeluaran & menghapus dari daftar aktif.
+  /// Mewujudkan wishlist: konfirmasi pembelian & menghapus dari daftar aktif.
   Future<bool> fulfill(BuildContext context, Wishlist wishlist) async {
     try {
-      if (Get.isRegistered<TransactionRemoteDataSource>()) {
-        final remote = Get.find<TransactionRemoteDataSource>();
-        final formOptions = await remote.getFormOptions();
-        final defaultWalletId = formOptions.wallets.isNotEmpty
-            ? formOptions.wallets.first.id
-            : '';
-        final defaultCategoryId = formOptions.expenseCategories.isNotEmpty
-            ? formOptions.expenseCategories.first.id
-            : '';
-
-        if (defaultWalletId.isNotEmpty && defaultCategoryId.isNotEmpty) {
-          await remote.create(
-            TransactionInput(
-              kind: TransactionKind.expense,
-              amount: wishlist.targetAmount,
-              title: 'Wishlist: ${wishlist.name}',
-              category: wishlist.category == WishlistCategory.goods
-                  ? 'Barang'
-                  : 'Lainnya',
-              categoryId: defaultCategoryId,
-              walletId: defaultWalletId,
-              source: 'Tabungan',
-              date: DateTime.now(),
-              note: 'Realisasi wishlist "${wishlist.name}"',
-            ),
-          );
-        }
+      final confirmError = await controller.confirmPurchase(wishlist.id);
+      if (confirmError != null) {
+        debugPrint('⚠️ [Wishlist] confirmPurchase saat fulfill: $confirmError');
       }
 
       final error = await controller.remove(wishlist.id);
@@ -261,7 +233,7 @@ class WishlistActions {
     }
   }
 
-  /// "Masih": tandai keputusan, lalu cek saldo.
+  /// "Masih": cek saldo dulu tanpa mengunci status beli di server.
   Future<void> accept(BuildContext context, Wishlist wishlist) async {
     await _acceptAndCheckBalance(context, wishlist);
   }
@@ -270,13 +242,6 @@ class WishlistActions {
     BuildContext context,
     Wishlist wishlist,
   ) async {
-    final error = await controller.confirmPurchase(wishlist.id);
-
-    if (error != null) {
-      AppToast.error(error);
-      return false;
-    }
-
     if (!context.mounted) return false;
 
     await checkBalance(context, wishlist);
@@ -312,6 +277,10 @@ class WishlistActions {
 
       if (result == EnoughResult.buy &&
           wishlist.category == WishlistCategory.goods) {
+        final error = await controller.confirmPurchase(wishlist.id);
+        if (error != null) {
+          debugPrint('⚠️ [Wishlist] confirmPurchase gagal: $error');
+        }
         await openLink(wishlist);
       }
 
